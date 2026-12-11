@@ -33,6 +33,6 @@ public class GreenChestsConfigScreen extends Screen {
     @Override
     public void onClose() {
         GreenChestsConfig.save();
-        this.minecraft.setScreen(this.parent);
+        this.minecraft.gui.setScreen(this.parent);
     }
 }
