@@ -25,6 +25,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.EnderChestBlockEntity;
+import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -66,10 +67,12 @@ public class GreenChestsClient implements ClientModInitializer {
 
     /** Все известные клиенту сундуки (обычные, ловушки, эндер). */
     private static final Set<BlockPos> CHESTS = ConcurrentHashMap.newKeySet();
+    private static final Set<BlockPos> SPAWNERS = ConcurrentHashMap.newKeySet();
     private volatile List<BlockPos> portalFrames = List.of();
     private int lastPortalScanTick = Integer.MIN_VALUE;
 
     private volatile List<BlockPos> extracted = List.of();
+    private volatile List<BlockPos> extractedSpawners = List.of();
     private StagedVertexBuffer.Draw draw;
 
     public static GreenChestsClient getInstance() {
@@ -85,9 +88,15 @@ public class GreenChestsClient implements ClientModInitializer {
             if (be instanceof ChestBlockEntity || be instanceof EnderChestBlockEntity) {
                 CHESTS.add(be.getBlockPos().immutable());
             }
+            if (be instanceof SpawnerBlockEntity) {
+                SPAWNERS.add(be.getBlockPos().immutable());
+            }
         });
-        ClientBlockEntityEvents.BLOCK_ENTITY_UNLOAD.register((be, level) -> CHESTS.remove(be.getBlockPos()));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { CHESTS.clear(); portalFrames = List.of(); lastPortalScanTick = Integer.MIN_VALUE; });
+        ClientBlockEntityEvents.BLOCK_ENTITY_UNLOAD.register((be, level) -> {
+            CHESTS.remove(be.getBlockPos());
+            SPAWNERS.remove(be.getBlockPos());
+        });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { CHESTS.clear(); SPAWNERS.clear(); portalFrames = List.of(); extractedSpawners = List.of(); lastPortalScanTick = Integer.MIN_VALUE; });
 
         LevelExtractionEvents.END_EXTRACTION.register(this::extract);
         LevelRenderEvents.BEFORE_RENDER_PASS.register(this::prepare);
@@ -98,6 +107,7 @@ public class GreenChestsClient implements ClientModInitializer {
         Minecraft mc = Minecraft.getInstance();
         if (!GreenChestsConfig.enabled || mc.player == null || mc.level == null) {
             this.extracted = List.of();
+            this.extractedSpawners = List.of();
             this.portalFrames = List.of();
             return;
         }
@@ -116,6 +126,14 @@ public class GreenChestsClient implements ClientModInitializer {
             }
         }
         this.extracted = list;
+        List<BlockPos> spawnerList = new ArrayList<>();
+        for (BlockPos p : SPAWNERS) {
+            if (p.distSqr(me) <= MAX_DIST_SQ) {
+                spawnerList.add(p);
+                if (spawnerList.size() >= MAX_CHESTS) break;
+            }
+        }
+        this.extractedSpawners = spawnerList;
     }
 
     private static List<BlockPos> findNearbyPortalFrames(Minecraft mc, BlockPos center) {
@@ -136,8 +154,9 @@ public class GreenChestsClient implements ClientModInitializer {
 
     private void prepare(LevelTerrainRenderContext context) {
         List<BlockPos> chests = this.extracted;
+        List<BlockPos> spawners = this.extractedSpawners;
         List<BlockPos> frames = this.portalFrames;
-        if (chests.isEmpty() && frames.isEmpty()) {
+        if (chests.isEmpty() && spawners.isEmpty() && frames.isEmpty()) {
             this.draw = null;
             return;
         }
@@ -165,6 +184,10 @@ public class GreenChestsClient implements ClientModInitializer {
             } else {
                 box(matrix, builder, x + 0.0625f, y, z + 0.0625f, x + 0.9375f, y + 0.875f, z + 0.9375f, 0.82f, 0.25f, 0.72f, 0.72f);
             }
+        }
+        for (BlockPos p : spawners) {
+            float x = p.getX(), y = p.getY(), z = p.getZ();
+            box(matrix, builder, x, y, z, x + 1f, y + 1f, z + 1f, 1f, 0.58f, 0.08f, 0.78f);
         }
         for (BlockPos p : frames) {
             float x = p.getX(), y = p.getY(), z = p.getZ();
