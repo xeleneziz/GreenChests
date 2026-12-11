@@ -26,4 +26,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: GreenChests-Fabric-26.3
-          path: build/libs/greenchests-1.0.0.jar
+          path: build/libs/greenchests-1.1.0.jar
