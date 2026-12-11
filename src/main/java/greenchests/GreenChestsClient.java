@@ -105,21 +105,21 @@ public class GreenChestsClient implements ClientModInitializer {
 
     private void extract(LevelExtractionContext context) {
         Minecraft mc = Minecraft.getInstance();
-        if (!GreenChestsConfig.enabled || mc.player == null || mc.level == null) {
+        if (mc.player == null || mc.level == null) {
             this.extracted = List.of();
             this.extractedSpawners = List.of();
             this.portalFrames = List.of();
             return;
         }
         BlockPos me = mc.player.blockPosition();
-        if (mc.level.dimension() == Level.END && (lastPortalScanTick == Integer.MIN_VALUE || mc.player.tickCount - lastPortalScanTick >= PORTAL_SCAN_INTERVAL_TICKS)) {
+        if (GreenChestsConfig.portalFramesEnabled && mc.level.dimension() == Level.END && (lastPortalScanTick == Integer.MIN_VALUE || mc.player.tickCount - lastPortalScanTick >= PORTAL_SCAN_INTERVAL_TICKS)) {
             this.portalFrames = findNearbyPortalFrames(mc, me);
             lastPortalScanTick = mc.player.tickCount;
-        } else if (mc.level.dimension() != Level.END) {
+        } else if (!GreenChestsConfig.portalFramesEnabled || mc.level.dimension() != Level.END) {
             this.portalFrames = List.of();
         }
         List<BlockPos> list = new ArrayList<>();
-        for (BlockPos p : CHESTS) {
+        if (GreenChestsConfig.chestsEnabled) for (BlockPos p : CHESTS) {
             if (p.distSqr(me) <= MAX_DIST_SQ) {
                 list.add(p);
                 if (list.size() >= MAX_CHESTS) break;
@@ -127,7 +127,7 @@ public class GreenChestsClient implements ClientModInitializer {
         }
         this.extracted = list;
         List<BlockPos> spawnerList = new ArrayList<>();
-        for (BlockPos p : SPAWNERS) {
+        if (GreenChestsConfig.spawnersEnabled) for (BlockPos p : SPAWNERS) {
             if (p.distSqr(me) <= MAX_DIST_SQ) {
                 spawnerList.add(p);
                 if (spawnerList.size() >= MAX_CHESTS) break;
@@ -235,7 +235,7 @@ public class GreenChestsClient implements ClientModInitializer {
 
     /** Вызывается из LevelRendererMixin после отрисовки полупрозрачной местности. */
     public void draw(RenderPass renderPass) {
-        if (this.draw == null || !GreenChestsConfig.enabled) return;
+        if (this.draw == null) return;
 
         StagedVertexBuffer.ExecuteInfo info = STAGED_BUFFER.getExecuteInfo(this.draw);
         if (info == null) return;
