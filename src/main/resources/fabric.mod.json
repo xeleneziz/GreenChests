@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "greenchests",
+  "version": "${version}",
+  "name": "Green Chests",
+  "description": "Подсвечивает сундуки зелёным сквозь стены. Переключатель — в Mod Menu.",
+  "authors": ["you"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["greenchests.GreenChestsClient"],
+    "modmenu": ["greenchests.GreenChestsModMenu"]
+  },
+  "mixins": [
+    {
+      "config": "greenchests.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "modmenu": "*"
+  }
+}
