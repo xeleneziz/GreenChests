@@ -20,8 +20,12 @@ import net.minecraft.client.renderer.StagedVertexBuffer;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.EnderChestBlockEntity;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
@@ -44,6 +48,8 @@ public class GreenChestsClient implements ClientModInitializer {
 
     private static final int MAX_CHESTS = 2000;
     private static final double MAX_DIST_SQ = 128.0 * 128.0;
+    private static final int PORTAL_SCAN_RADIUS = 32;
+    private static final int PORTAL_SCAN_INTERVAL_TICKS = 20;
 
     private static final RenderPipeline THROUGH_WALLS = RenderPipelines.register(
             RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
@@ -60,6 +66,8 @@ public class GreenChestsClient implements ClientModInitializer {
 
     /** Все известные клиенту сундуки (обычные, ловушки, эндер). */
     private static final Set<BlockPos> CHESTS = ConcurrentHashMap.newKeySet();
+    private volatile List<BlockPos> portalFrames = List.of();
+    private int lastPortalScanTick = Integer.MIN_VALUE;
 
     private volatile List<BlockPos> extracted = List.of();
     private StagedVertexBuffer.Draw draw;
@@ -79,7 +87,7 @@ public class GreenChestsClient implements ClientModInitializer {
             }
         });
         ClientBlockEntityEvents.BLOCK_ENTITY_UNLOAD.register((be, level) -> CHESTS.remove(be.getBlockPos()));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> CHESTS.clear());
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { CHESTS.clear(); portalFrames = List.of(); lastPortalScanTick = Integer.MIN_VALUE; });
 
         LevelExtractionEvents.END_EXTRACTION.register(this::extract);
         LevelRenderEvents.BEFORE_RENDER_PASS.register(this::prepare);
@@ -88,11 +96,18 @@ public class GreenChestsClient implements ClientModInitializer {
 
     private void extract(LevelExtractionContext context) {
         Minecraft mc = Minecraft.getInstance();
-        if (!GreenChestsConfig.enabled || mc.player == null || CHESTS.isEmpty()) {
+        if (!GreenChestsConfig.enabled || mc.player == null || mc.level == null) {
             this.extracted = List.of();
+            this.portalFrames = List.of();
             return;
         }
         BlockPos me = mc.player.blockPosition();
+        if (mc.level.dimension() == Level.END && (lastPortalScanTick == Integer.MIN_VALUE || mc.player.tickCount - lastPortalScanTick >= PORTAL_SCAN_INTERVAL_TICKS)) {
+            this.portalFrames = findNearbyPortalFrames(mc, me);
+            lastPortalScanTick = mc.player.tickCount;
+        } else if (mc.level.dimension() != Level.END) {
+            this.portalFrames = List.of();
+        }
         List<BlockPos> list = new ArrayList<>();
         for (BlockPos p : CHESTS) {
             if (p.distSqr(me) <= MAX_DIST_SQ) {
@@ -103,9 +118,26 @@ public class GreenChestsClient implements ClientModInitializer {
         this.extracted = list;
     }
 
+    private static List<BlockPos> findNearbyPortalFrames(Minecraft mc, BlockPos center) {
+        List<BlockPos> found = new ArrayList<>();
+        int radius = PORTAL_SCAN_RADIUS;
+        int minY = Math.max(mc.level.getMinY(), center.getY() - radius);
+        int maxY = Math.min(mc.level.getMaxY() - 1, center.getY() + radius);
+        for (int x = center.getX() - radius; x <= center.getX() + radius; x++) {
+            for (int y = minY; y <= maxY; y++) {
+                for (int z = center.getZ() - radius; z <= center.getZ() + radius; z++) {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    if (mc.level.getBlockState(pos).is(Blocks.END_PORTAL_FRAME)) found.add(pos.immutable());
+                }
+            }
+        }
+        return found;
+    }
+
     private void prepare(LevelTerrainRenderContext context) {
         List<BlockPos> chests = this.extracted;
-        if (chests.isEmpty()) {
+        List<BlockPos> frames = this.portalFrames;
+        if (chests.isEmpty() && frames.isEmpty()) {
             this.draw = null;
             return;
         }
@@ -126,10 +158,17 @@ public class GreenChestsClient implements ClientModInitializer {
         for (BlockPos p : chests) {
             // модель сундука: 14/16 по ширине и глубине, 14/16 по высоте
             float x = p.getX(), y = p.getY(), z = p.getZ();
-            box(matrix, builder,
-                    x + 0.0625f, y, z + 0.0625f,
-                    x + 0.9375f, y + 0.875f, z + 0.9375f,
-                    0f, 1f, 0f, 0.6f);
+            var state = Minecraft.getInstance().level.getBlockState(p);
+            ChestType type = state.hasProperty(ChestBlock.TYPE) ? state.getValue(ChestBlock.TYPE) : ChestType.SINGLE;
+            if (type == ChestType.SINGLE) {
+                box(matrix, builder, x + 0.0625f, y, z + 0.0625f, x + 0.9375f, y + 0.875f, z + 0.9375f, 0f, 1f, 0f, 0.6f);
+            } else {
+                box(matrix, builder, x + 0.0625f, y, z + 0.0625f, x + 0.9375f, y + 0.875f, z + 0.9375f, 0.82f, 0.25f, 0.72f, 0.72f);
+            }
+        }
+        for (BlockPos p : frames) {
+            float x = p.getX(), y = p.getY(), z = p.getZ();
+            box(matrix, builder, x, y, z, x + 1f, y + 1f, z + 1f, 0.12f, 0.48f, 1f, 0.72f);
         }
 
         STAGED_BUFFER.upload();
