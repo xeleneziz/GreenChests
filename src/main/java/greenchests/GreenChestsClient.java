@@ -15,7 +15,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelTerrainRenderContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.render.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.StagedVertexBuffer;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.core.BlockPos;
@@ -244,7 +244,7 @@ public class GreenChestsClient implements ClientModInitializer {
                 .writeTransform(RenderSystem.getModelViewMatrixCopy(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
 
         renderPass.pushDebugGroup(() -> "GreenChests");
-        renderPass.setPipeline(RenderSystem.getCompiledPipeline(THROUGH_WALLS));
+        renderPass.setPipeline(RenderSystem.getCompiledPipeline(THROUGH_WALLS, renderPass.activeSubpass()));
         RenderSystem.bindDefaultUniforms(renderPass);
         renderPass.setUniform("DynamicTransforms", dynamicTransforms);
         renderPass.setVertexBuffer(0, info.vertexBuffer().slice());
