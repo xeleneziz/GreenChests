@@ -178,16 +178,43 @@ public class GreenChestsClient implements ClientModInitializer {
         matrix.translate((float) -camera.x, (float) -camera.y, (float) -camera.z);
 
         VertexConsumer builder = STAGED_BUFFER.getVertexBuilder(newDraw);
+        var level = Minecraft.getInstance().level;
         for (BlockPos p : chests) {
-            // модель сундука: 14/16 по ширине и глубине, 14/16 по высоте
-            float x = p.getX(), y = p.getY(), z = p.getZ();
-            var state = Minecraft.getInstance().level.getBlockState(p);
-            ChestType type = state.hasProperty(ChestBlock.TYPE) ? state.getValue(ChestBlock.TYPE) : ChestType.SINGLE;
+            var state = level.getBlockState(p);
+            if (!state.hasProperty(ChestBlock.TYPE)) continue;
+
+            ChestType type = state.getValue(ChestBlock.TYPE);
+            float y = p.getY();
+
             if (type == ChestType.SINGLE) {
-                box(matrix, builder, x + 0.0625f, y, z + 0.0625f, x + 0.9375f, y + 0.875f, z + 0.9375f, 0f, 1f, 0f, 0.6f);
-            } else {
-                box(matrix, builder, x + 0.0625f, y, z + 0.0625f, x + 0.9375f, y + 0.875f, z + 0.9375f, 0.82f, 0.25f, 0.72f, 0.72f);
+                float x = p.getX(), z = p.getZ();
+                box(matrix, builder, x + 0.0625f, y, z + 0.0625f,
+                        x + 0.9375f, y + 0.875f, z + 0.9375f, 0f, 1f, 0f, 0.6f);
+                continue;
             }
+
+            // У двойного сундука две половины, но рисуем один общий бокс.
+            // RIGHT пропускаем, чтобы не получить второй отдельный бокс.
+            if (type == ChestType.RIGHT) continue;
+
+            BlockPos partnerPos = ChestBlock.getConnectedBlockPos(p, state);
+            var partnerState = level.getBlockState(partnerPos);
+            if (!partnerState.is(state.getBlock())
+                    || !partnerState.hasProperty(ChestBlock.TYPE)
+                    || partnerState.getValue(ChestBlock.TYPE) != ChestType.RIGHT
+                    || partnerState.getValue(ChestBlock.FACING) != state.getValue(ChestBlock.FACING)) {
+                // Если соседняя половина ещё не загружена/не найдена, показываем текущую часть.
+                float x = p.getX(), z = p.getZ();
+                box(matrix, builder, x + 0.0625f, y, z + 0.0625f,
+                        x + 0.9375f, y + 0.875f, z + 0.9375f, 0.82f, 0.25f, 0.72f, 0.72f);
+                continue;
+            }
+
+            float x0 = Math.min(p.getX(), partnerPos.getX()) + 0.0625f;
+            float x1 = Math.max(p.getX(), partnerPos.getX()) + 0.9375f;
+            float z0 = Math.min(p.getZ(), partnerPos.getZ()) + 0.0625f;
+            float z1 = Math.max(p.getZ(), partnerPos.getZ()) + 0.9375f;
+            box(matrix, builder, x0, y, z0, x1, y + 0.875f, z1, 0.82f, 0.25f, 0.72f, 0.72f);
         }
         for (BlockPos p : spawners) {
             float x = p.getX(), y = p.getY(), z = p.getZ();
