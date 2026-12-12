@@ -16,6 +16,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelTerrainRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.pipeline.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.variant.DebugPrimitiveRenderPipelineVariant;
 import net.minecraft.client.renderer.StagedVertexBuffer;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.core.BlockPos;
@@ -52,11 +53,12 @@ public class GreenChestsClient implements ClientModInitializer {
     private static final int PORTAL_SCAN_RADIUS = 32;
     private static final int PORTAL_SCAN_INTERVAL_TICKS = 20;
 
-    private static final RenderPipeline THROUGH_WALLS = RenderPipelines.register(
-            RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
-                    .withLocation(Identifier.fromNamespaceAndPath(ID, "pipeline/chests_through_walls"))
-                    .withDepthStencilState(Optional.empty())
-                    .build());
+    private static final RenderPipeline THROUGH_WALLS = RenderPipelines.debugPrimitive(
+            new RenderPipelines.DebugPrimitiveParameters(
+                    new DebugPrimitiveRenderPipelineVariant("chests_through_walls", PrimitiveTopology.QUADS),
+                    null
+            )
+    );
 
     private static final Vector4f COLOR_MODULATOR = new Vector4f(1f, 1f, 1f, 1f);
     private static final Vector3f MODEL_OFFSET = new Vector3f();
