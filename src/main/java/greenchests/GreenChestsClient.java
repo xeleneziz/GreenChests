@@ -104,7 +104,8 @@ public class GreenChestsClient implements ClientModInitializer {
         LevelRenderEvents.BEFORE_RENDER_PASS.register(this::prepare);
         // Use the supported Fabric 26.4 event instead of injecting into LevelRenderer internals.
         LevelRenderEvents.AFTER_TRANSLUCENT_TERRAIN.register(context -> this.draw(context.renderPass()));
-        LevelRenderEvents.END_MAIN.register(ignored -> STAGED_BUFFER.endFrame());
+        // End the staged buffer only after the render pass has closed.
+        LevelRenderEvents.AFTER_RENDER_PASS.register(ignored -> STAGED_BUFFER.endFrame());
     }
 
     private void extract(LevelExtractionContext context) {
