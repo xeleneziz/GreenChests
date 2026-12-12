@@ -4,8 +4,7 @@
   "package": "greenchests.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "GameRendererMixin",
-    "LevelRendererMixin"
+    "GameRendererMixin"
   ],
   "injectors": { "defaultRequire": 1 }
 }

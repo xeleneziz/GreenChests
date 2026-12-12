@@ -102,6 +102,8 @@ public class GreenChestsClient implements ClientModInitializer {
 
         LevelExtractionEvents.END_EXTRACTION.register(this::extract);
         LevelRenderEvents.BEFORE_RENDER_PASS.register(this::prepare);
+        // Use the supported Fabric 26.4 event instead of injecting into LevelRenderer internals.
+        LevelRenderEvents.AFTER_TRANSLUCENT_TERRAIN.register(context -> this.draw(context.renderPass()));
         LevelRenderEvents.END_MAIN.register(ignored -> STAGED_BUFFER.endFrame());
     }
 
@@ -235,7 +237,7 @@ public class GreenChestsClient implements ClientModInitializer {
         b.addVertex(m, x0, y0, z1).setColor(r, g, bl, a);
     }
 
-    /** Вызывается из LevelRendererMixin после отрисовки полупрозрачной местности. */
+    /** Вызывается из Fabric AFTER_TRANSLUCENT_TERRAIN render event. */
     public void draw(RenderPass renderPass) {
         if (this.draw == null) return;
 
