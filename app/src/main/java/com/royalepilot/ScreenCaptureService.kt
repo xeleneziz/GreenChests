@@ -1,0 +1,54 @@
+package com.royalepilot
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.PixelFormat
+import android.media.Image
+import android.media.ImageReader
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.IBinder
+import android.util.DisplayMetrics
+import android.view.WindowManager
+import java.util.concurrent.atomic.AtomicBoolean
+class ScreenCaptureService:Service(){
+ private var projection:MediaProjection?=null;private var reader:ImageReader?=null;private var display:android.hardware.display.VirtualDisplay?=null
+ private var worker:HandlerThread?=null;private var handler:Handler?=null;private val processing=AtomicBoolean(false);private val stopping=AtomicBoolean(false);private var frameCount=0L
+ override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
+  if(intent?.action==ACTION_STOP){stopCapture();return START_NOT_STICKY};if(projection!=null)return START_STICKY
+  createChannel();startForeground(10,notification())
+  val code=intent?.getIntExtra("resultCode",0)?:0
+  val data=if(Build.VERSION.SDK_INT>=33)intent?.getParcelableExtra("projectionData",Intent::class.java) else @Suppress("DEPRECATION")(intent?.getParcelableExtra("projectionData") as? Intent)
+  if(data==null||code==0){stopCapture();return START_NOT_STICKY}
+  try{
+   val manager=getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager;projection=manager.getMediaProjection(code,data);PilotRuntime.setCaptureReady(true)
+   worker=HandlerThread("RoyaleFrameWorker").also{it.start()};handler=Handler(worker!!.looper)
+   val metrics=DisplayMetrics();@Suppress("DEPRECATION")(getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
+   val w=metrics.widthPixels;val h=metrics.heightPixels;reader=ImageReader.newInstance(w,h,PixelFormat.RGBA_8888,2)
+   projection?.registerCallback(object:MediaProjection.Callback(){override fun onStop(){stopCapture()}},handler)
+   reader?.setOnImageAvailableListener({source->val image=source.acquireLatestImage()?:return@setOnImageAvailableListener;try{processFrame(image)}finally{image.close()}},handler)
+   display=projection?.createVirtualDisplay("RoyalePilotCapture",w,h,metrics.densityDpi,android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader?.surface,null,handler)
+  }catch(_:Exception){stopCapture()}
+  return START_NOT_STICKY
+ }
+ private fun processFrame(image:Image){if(!processing.compareAndSet(false,true))return
+  try{val plane=image.planes[0];val buffer=plane.buffer;val ps=plane.pixelStride;val padding=plane.rowStride-ps*image.width
+   val padded=Bitmap.createBitmap(image.width+padding/ps,image.height,Bitmap.Config.ARGB_8888);padded.copyPixelsFromBuffer(buffer)
+   val frame=Bitmap.createBitmap(padded,0,0,image.width,image.height);padded.recycle();frameCount++;PilotRuntime.onFrame(frame)
+   OverlayService.updateDiagnostic("Экран захвачен • кадров: $frameCount • распознавание ещё не подключено");frame.recycle()
+  }catch(_:Exception){OverlayService.updateDiagnostic("Ошибка обработки кадра")}finally{processing.set(false)}
+ }
+ private fun release(stopProjection:Boolean){display?.release();display=null;reader?.setOnImageAvailableListener(null,null);reader?.close();reader=null;if(stopProjection)projection?.stop();projection=null;worker?.quitSafely();worker=null;handler=null}
+ private fun stopCapture(){if(!stopping.compareAndSet(false,true))return;PilotRuntime.setCaptureReady(false);release(true);stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()}
+ override fun onDestroy(){if(!stopping.get())stopCapture();super.onDestroy()}
+ override fun onBind(intent:Intent?):IBinder?=null
+ companion object{const val ACTION_STOP="com.royalepilot.action.STOP_CAPTURE"}
+ private fun createChannel(){if(Build.VERSION.SDK_INT>=26){val c=NotificationChannel("capture","Royale Pilot",NotificationManager.IMPORTANCE_LOW);getSystemService(NotificationManager::class.java).createNotificationChannel(c)}}
+ private fun notification():Notification=if(Build.VERSION.SDK_INT>=26)Notification.Builder(this,"capture").setContentTitle("Royale Pilot").setContentText("Захват игрового экрана активен").setSmallIcon(android.R.drawable.ic_media_play).build() else @Suppress("DEPRECATION")(Notification.Builder(this).setContentTitle("Royale Pilot").setContentText("Захват экрана активен").setSmallIcon(android.R.drawable.ic_media_play).build())
+}
