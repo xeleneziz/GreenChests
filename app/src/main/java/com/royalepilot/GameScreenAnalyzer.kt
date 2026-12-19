@@ -5,7 +5,7 @@ import kotlin.math.sqrt
 
 object GameScreenAnalyzer {
  data class RegionStats(val meanRed:Int,val meanGreen:Int,val meanBlue:Int,val brightness:Int,val purpleRatio:Float,val saturation:Int,val contrast:Int,val edgeRatio:Float,val samples:Int)
- data class Result(val width:Int,val height:Int,val arena:RegionStats,val bottomUi:RegionStats,val elixirBarCandidate:RegionStats,val cardSlotFeatures:List<RegionStats>,val elixirMeter:ElixirMeterAnalyzer.Result,val sampledPixels:Int,val layoutSupported:Boolean,val note:String)
+ data class Result(val width:Int,val height:Int,val arena:RegionStats,val bottomUi:RegionStats,val elixirBarCandidate:RegionStats,val cardSlotFeatures:List<RegionStats>,val cardFingerprints:List<CardVisualFingerprint.Fingerprint>,val elixirMeter:ElixirMeterAnalyzer.Result,val sampledPixels:Int,val layoutSupported:Boolean,val note:String)
  fun analyze(bitmap:Bitmap):Result {
   // Координаты откалиброваны по присланному портретному скриншоту 688x1536.
   // Используются нормализованные доли, поэтому масштаб изображения не важен.
@@ -18,9 +18,9 @@ object GameScreenAnalyzer {
    val l=.225f+i*.195f
    sample(bitmap,l,.865f,(l+.17f).coerceAtMost(.995f),.952f)
   }
-  val elixirMeter=ElixirMeterAnalyzer.analyze(bitmap)\n  val supported=ScreenLayoutValidator.supportsCurrentCalibration(bitmap.width,bitmap.height)
+  val fingerprints=(0 until 4).map { i ->\n   val l=.225f+i*.195f\n   CardVisualFingerprint.create(bitmap,l,.865f,(l+.17f).coerceAtMost(.995f),.952f)\n  }\n  val elixirMeter=ElixirMeterAnalyzer.analyze(bitmap)\n  val supported=ScreenLayoutValidator.supportsCurrentCalibration(bitmap.width,bitmap.height)
   val note=if(supported) "Соотношение сторон подходит для предварительной портретной оценки; названия карт и точный эликсир не распознаны" else "Формат экрана не соответствует портретной калибровке; координаты игровых зон ненадёжны"
-  return Result(bitmap.width,bitmap.height,arena,bottom,elixir,slots,elixirMeter,arena.samples+bottom.samples+elixir.samples+slots.sumOf{it.samples},supported,note)
+  return Result(bitmap.width,bitmap.height,arena,bottom,elixir,slots,fingerprints,elixirMeter,arena.samples+bottom.samples+elixir.samples+slots.sumOf{it.samples},supported,note)
  }
  private fun sample(b:Bitmap,l:Float,t:Float,r:Float,bt:Float):RegionStats {
   val x0=(b.width*l).toInt().coerceIn(0,b.width-1); val y0=(b.height*t).toInt().coerceIn(0,b.height-1)
