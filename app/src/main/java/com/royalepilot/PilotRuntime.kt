@@ -22,9 +22,11 @@ object PilotRuntime {
             frames.set(0)
             lastFrameResult = null
             lastGameFeatures = null
+            FrameDiagnostics.reset()
             OverlayService.updateDiagnostic("Захват экрана выключен")
         } else {
-            OverlayService.updateDiagnostic("Захват включён • анализ кадров запущен")
+            FrameDiagnostics.reset()
+            OverlayService.updateDiagnostic("Захват включён • проверка кадров запущена")
         }
     }
 
@@ -52,12 +54,15 @@ object PilotRuntime {
             val slots = features.cardSlotFeatures.joinToString(" | ") {
                 "${it.meanRed},${it.meanGreen},${it.meanBlue}"
             }
+            val changeText = diagnostic.changedCellsPercent?.let { "${it}% ячеек изменилось" }
+                ?: "ожидание второго кадра"
             OverlayService.updateDiagnostic(
                 "Захват активен • кадров: $count\n" +
                 "Экран: ${features.width}×${features.height} • яркость: ${diagnostic.meanLuma}\n" +
+                "Изменение изображения: $changeText\n" +
                 "Цвет зоны эликсира: ${(features.elixirBarCandidate.purpleRatio * 100).toInt()}% фиолетового\n" +
                 "Цветовые профили 4 слотов (RGB): $slots\n" +
-                "Карты, войска и эликсир пока не распознаны"
+                "Карты, войска и количество эликсира пока не распознаны"
             )
         }
     }
