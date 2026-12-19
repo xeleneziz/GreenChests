@@ -37,11 +37,33 @@ class ScreenCaptureService:Service(){
   }catch(_:Exception){stopCapture()}
   return START_NOT_STICKY
  }
- private fun processFrame(image:Image){if(!processing.compareAndSet(false,true))return
-  try{val plane=image.planes[0];val buffer=plane.buffer;val ps=plane.pixelStride;val padding=plane.rowStride-ps*image.width
-   val padded=Bitmap.createBitmap(image.width+padding/ps,image.height,Bitmap.Config.ARGB_8888);padded.copyPixelsFromBuffer(buffer)
-   val frame=Bitmap.createBitmap(padded,0,0,image.width,image.height);padded.recycle();frameCount++;PilotRuntime.onFrame(frame);frame.recycle()
-  }catch(_:Exception){OverlayService.updateDiagnostic("Ошибка обработки кадра")}finally{processing.set(false)}
+ private fun processFrame(image:Image){
+  if(!processing.compareAndSet(false,true))return
+  var padded:Bitmap?=null
+  var frame:Bitmap?=null
+  try{
+   if(image.planes.isEmpty())throw IllegalStateException("Нет плоскости изображения")
+   val plane=image.planes[0]
+   val buffer=plane.buffer
+   val ps=plane.pixelStride
+   if(ps<=0||image.width<=0||image.height<=0)throw IllegalStateException("Некорректный размер кадра")
+   val padding=image.planes[0].rowStride-ps*image.width
+   if(padding<0)throw IllegalStateException("Некорректная длина строки кадра")
+   padded=Bitmap.createBitmap(image.width+padding/ps,image.height,Bitmap.Config.ARGB_8888)
+   padded.copyPixelsFromBuffer(buffer)
+   frame=Bitmap.createBitmap(padded,0,0,image.width,image.height)
+   padded.recycle()
+   padded=null
+   frame.let{PilotRuntime.onFrame(it)}
+   frame.recycle()
+   frame=null
+  }catch(_:Exception){
+   OverlayService.updateDiagnostic("Ошибка обработки кадра • повторная попытка на следующем кадре")
+  }finally{
+   try{frame?.recycle()}catch(_:Exception){}
+   try{padded?.recycle()}catch(_:Exception){}
+   processing.set(false)
+  }
  }
  private fun release(stopProjection:Boolean){display?.release();display=null;reader?.setOnImageAvailableListener(null,null);reader?.close();reader=null;if(stopProjection)projection?.stop();projection=null;worker?.quitSafely();worker=null;handler=null}
  private fun stopCapture(){if(!stopping.compareAndSet(false,true))return;PilotRuntime.setCaptureReady(false);release(true);stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()}
