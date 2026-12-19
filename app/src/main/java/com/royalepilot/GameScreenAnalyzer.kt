@@ -7,11 +7,18 @@ object GameScreenAnalyzer {
  data class RegionStats(val meanRed:Int,val meanGreen:Int,val meanBlue:Int,val brightness:Int,val purpleRatio:Float,val saturation:Int,val contrast:Int,val edgeRatio:Float,val samples:Int)
  data class Result(val width:Int,val height:Int,val arena:RegionStats,val bottomUi:RegionStats,val elixirBarCandidate:RegionStats,val cardSlotFeatures:List<RegionStats>,val sampledPixels:Int,val note:String)
  fun analyze(bitmap:Bitmap):Result {
-  val arena=sample(bitmap,.08f,.10f,.92f,.72f)
-  val bottom=sample(bitmap,.05f,.72f,.95f,.99f)
-  val elixir=sample(bitmap,.28f,.78f,.72f,.91f)
-  val slots=(0 until 4).map { i -> val l=.08f+i*.215f; sample(bitmap,l,.82f,l+.19f,.985f) }
-  return Result(bitmap.width,bitmap.height,arena,bottom,elixir,slots,arena.samples+bottom.samples+elixir.samples+slots.sumOf{it.samples},"Цвет, насыщенность, контраст и границы; объекты не распознаются")
+  // Координаты откалиброваны по присланному портретному скриншоту 688x1536.
+  // Используются нормализованные доли, поэтому масштаб изображения не важен.
+  val arena=sample(bitmap,.06f,.12f,.94f,.78f)
+  val bottom=sample(bitmap,.02f,.84f,.98f,.999f)
+  // Нижняя шкала эликсира; число слева от шкалы попадает в область выборки частично.
+  val elixir=sample(bitmap,.20f,.955f,.98f,.995f)
+  // Четыре слота карт: слева направо. Зона исключает большую часть шкалы эликсира.
+  val slots=(0 until 4).map { i ->
+   val l=.225f+i*.195f
+   sample(bitmap,l,.865f,(l+.17f).coerceAtMost(.995f),.952f)
+  }
+  return Result(bitmap.width,bitmap.height,arena,bottom,elixir,slots,arena.samples+bottom.samples+elixir.samples+slots.sumOf{it.samples},"Зоны откалиброваны по одному портретному скриншоту; цветовые признаки не являются распознаванием карт или точного эликсира")
  }
  private fun sample(b:Bitmap,l:Float,t:Float,r:Float,bt:Float):RegionStats {
   val x0=(b.width*l).toInt().coerceIn(0,b.width-1); val y0=(b.height*t).toInt().coerceIn(0,b.height-1)
