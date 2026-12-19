@@ -19,7 +19,7 @@ object GameScreenAnalyzer {
    sample(bitmap,l,.865f,(l+.17f).coerceAtMost(.995f),.952f)
   }
   val supported=ScreenLayoutValidator.supportsCurrentCalibration(bitmap.width,bitmap.height)
-  val note=if(supported) "Портретная калибровка применена; цветовые признаки не распознают названия карт или точный эликсир" else "Формат экрана не соответствует портретной калибровке; координаты игровых зон ненадёжны"
+  val note=if(supported) "Соотношение сторон подходит для предварительной портретной оценки; названия карт и точный эликсир не распознаны" else "Формат экрана не соответствует портретной калибровке; координаты игровых зон ненадёжны"
   return Result(bitmap.width,bitmap.height,arena,bottom,elixir,slots,arena.samples+bottom.samples+elixir.samples+slots.sumOf{it.samples},supported,note)
  }
  private fun sample(b:Bitmap,l:Float,t:Float,r:Float,bt:Float):RegionStats {
