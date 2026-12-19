@@ -42,6 +42,7 @@ object PilotRuntime {
     }
 
     fun tapNormalized(x: Float, y: Float): String {
+        if (!afkRequested.get()) return "Касание отменено: режим управления не активирован"
         if (!captureReady) return "Касание отменено: захват экрана выключен"
         if (!x.isFinite() || !y.isFinite() || x !in 0f..1f || y !in 0f..1f) {
             return "Касание отменено: координаты вне экрана"
