@@ -18,7 +18,12 @@ object GameScreenAnalyzer {
    val l=.225f+i*.195f
    sample(bitmap,l,.865f,(l+.17f).coerceAtMost(.995f),.952f)
   }
-  val fingerprints=(0 until 4).map { i ->\n   val l=.225f+i*.195f\n   CardVisualFingerprint.create(bitmap,l,.865f,(l+.17f).coerceAtMost(.995f),.952f)\n  }\n  val elixirMeter=ElixirMeterAnalyzer.analyze(bitmap)\n  val supported=ScreenLayoutValidator.supportsCurrentCalibration(bitmap.width,bitmap.height)
+  val fingerprints=(0 until 4).map { i ->
+   val l=.225f+i*.195f
+   CardVisualFingerprint.create(bitmap,l,.865f,(l+.17f).coerceAtMost(.995f),.952f)
+  }
+  val elixirMeter=ElixirMeterAnalyzer.analyze(bitmap)
+  val supported=ScreenLayoutValidator.supportsCurrentCalibration(bitmap.width,bitmap.height)
   val note=if(supported) "Соотношение сторон подходит для предварительной портретной оценки; названия карт и точный эликсир не распознаны" else "Формат экрана не соответствует портретной калибровке; координаты игровых зон ненадёжны"
   return Result(bitmap.width,bitmap.height,arena,bottom,elixir,slots,fingerprints,elixirMeter,arena.samples+bottom.samples+elixir.samples+slots.sumOf{it.samples},supported,note)
  }
