@@ -18,9 +18,10 @@ import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 class ScreenCaptureService:Service(){
  private var projection:MediaProjection?=null;private var reader:ImageReader?=null;private var display:android.hardware.display.VirtualDisplay?=null
- private var worker:HandlerThread?=null;private var handler:Handler?=null;private val processing=AtomicBoolean(false);private val stopping=AtomicBoolean(false);private val frameGate=CaptureFrameGate(125L)
+ private var worker:HandlerThread?=null;private var handler:Handler?=null;private val processing=AtomicBoolean(false);private val stopping=AtomicBoolean(false);private val frameGate=CaptureFrameGate(125L);private val lastFrameAt=AtomicLong(0L);private val watchdog=object:Runnable{override fun run(){if(stopping.get()||projection==null)return;val last=lastFrameAt.get();if(last>0L&&SystemClock.elapsedRealtime()-last>8000L){stopCapture();OverlayService.updateDiagnostic("Поток кадров остановился • запусти захват экрана заново");return};handler?.postDelayed(this,3000L)}}
  override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
   if(intent?.action==ACTION_STOP){stopCapture();return START_NOT_STICKY};if(projection!=null)return START_STICKY
   createChannel();startForeground(10,notification())
@@ -29,12 +30,12 @@ class ScreenCaptureService:Service(){
   if(data==null||code==0){stopCapture();OverlayService.updateDiagnostic("Нет разрешения на захват экрана • запусти его и подтверди системный запрос Android");return START_NOT_STICKY}
   try{
    val manager=getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager;projection=manager.getMediaProjection(code,data);PilotRuntime.setCaptureReady(true)
-   worker=HandlerThread("RoyaleFrameWorker").also{it.start()};handler=Handler(worker!!.looper)
+   worker=HandlerThread("RoyaleFrameWorker").also{it.start()};handler=Handler(worker!!.looper);lastFrameAt.set(SystemClock.elapsedRealtime())
    val metrics=DisplayMetrics();@Suppress("DEPRECATION")(getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
    val w=metrics.widthPixels;val h=metrics.heightPixels;reader=ImageReader.newInstance(w,h,PixelFormat.RGBA_8888,2)
    projection?.registerCallback(object:MediaProjection.Callback(){override fun onStop(){stopCapture()}},handler)
    reader?.setOnImageAvailableListener({source->val image=source.acquireLatestImage()?:return@setOnImageAvailableListener;try{processFrame(image)}finally{image.close()}},handler)
-   display=projection?.createVirtualDisplay("RoyalePilotCapture",w,h,metrics.densityDpi,android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader?.surface,null,handler)
+   display=projection?.createVirtualDisplay("RoyalePilotCapture",w,h,metrics.densityDpi,android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader?.surface,null,handler)\n   if(display==null)throw IllegalStateException("VirtualDisplay was not created")\n   handler?.postDelayed(watchdog,3000L)
   }catch(_:Exception){stopCapture();OverlayService.updateDiagnostic("Не удалось запустить захват экрана • проверь системное разрешение и повтори запуск")}
   return START_NOT_STICKY
  }
@@ -69,7 +70,7 @@ class ScreenCaptureService:Service(){
    processing.set(false)
   }
  }
- private fun release(stopProjection:Boolean){frameGate.reset();display?.release();display=null;reader?.setOnImageAvailableListener(null,null);reader?.close();reader=null;if(stopProjection)projection?.stop();projection=null;worker?.quitSafely();worker=null;handler=null}
+ private fun release(stopProjection:Boolean){handler?.removeCallbacks(watchdog);lastFrameAt.set(0L);frameGate.reset();display?.release();display=null;reader?.setOnImageAvailableListener(null,null);reader?.close();reader=null;if(stopProjection)projection?.stop();projection=null;worker?.quitSafely();worker=null;handler=null}
  private fun stopCapture(){if(!stopping.compareAndSet(false,true))return;PilotRuntime.setCaptureReady(false);release(true);stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()}
  override fun onDestroy(){if(!stopping.get())stopCapture();super.onDestroy()}
  override fun onBind(intent:Intent?):IBinder?=null
