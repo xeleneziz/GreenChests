@@ -1,0 +1,1 @@
+Run Android APK build with isolated Gradle project.
