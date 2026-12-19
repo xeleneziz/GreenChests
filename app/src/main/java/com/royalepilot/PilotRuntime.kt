@@ -65,24 +65,40 @@ object PilotRuntime {
         lastFrameResult = diagnostic
         lastGameFeatures = features
         val count = frames.incrementAndGet()
-        val slotChanges = cardSlotDetector.update(features.cardSlotFeatures, count).messages
-            .mapIndexed { index, message -> "${index + 1}: $message" }
-            .joinToString(" | ")
+
+        val slotChanges = if (features.layoutSupported) {
+            cardSlotDetector.update(features.cardSlotFeatures, count).messages
+                .mapIndexed { index, message -> "${index + 1}: $message" }
+                .joinToString(" | ")
+                .ifEmpty { "нет подтверждённых изменений" }
+        } else {
+            cardSlotDetector.reset()
+            "отключено: формат экрана не соответствует калибровке"
+        }
 
         if (count == 1L || count % 15L == 0L) {
-            val slots = features.cardSlotFeatures.mapIndexed { index, it ->
-                "${index + 1}: RGB ${it.meanRed},${it.meanGreen},${it.meanBlue}; S ${it.saturation}; C ${it.contrast}"
-            }.joinToString(" | ")
+            val slots = if (features.layoutSupported) {
+                features.cardSlotFeatures.mapIndexed { index, stats ->
+                    "${index + 1}: RGB ${stats.meanRed},${stats.meanGreen},${stats.meanBlue}; S ${stats.saturation}; C ${stats.contrast}"
+                }.joinToString(" | ")
+            } else {
+                "не отображаются: зонам нельзя доверять на этом формате экрана"
+            }
             val changeText = diagnostic.changedCellsPercent?.let { "${it}% ячеек изменилось" }
                 ?: "ожидание второго кадра"
+            val elixirText = if (features.layoutSupported) {
+                "Цвет зоны эликсира: ${(features.elixirBarCandidate.purpleRatio * 100).toInt()}% фиолетового (не количество эликсира)"
+            } else {
+                "Зона эликсира: оценка отключена из-за неподходящего формата экрана"
+            }
             OverlayService.updateDiagnostic(
                 "Захват активен • кадров: $count\n" +
                 "Экран: ${features.width}×${features.height} • яркость: ${diagnostic.meanLuma}\n" +
                 "Изменение изображения: $changeText\n" +
-                "Цвет зоны эликсира: ${(features.elixirBarCandidate.purpleRatio * 100).toInt()}% фиолетового\n" +
-                "Цветовые профили 4 слотов (RGB): $slots\n" +
-                "Изменения слотов между кадрами: $slotChanges\n" +
-                "Это только визуальные изменения; названия карт и точный эликсир не распознаны"
+                "$elixirText\n" +
+                "Профили 4 слотов (только цветовые признаки): $slots\n" +
+                "Изменения слотов: $slotChanges\n" +
+                "Названия карт и точный эликсир не распознаются"
             )
         }
     }
