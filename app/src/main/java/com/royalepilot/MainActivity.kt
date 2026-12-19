@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import android.provider.Settings
 import android.util.Base64
 import android.view.Gravity
@@ -108,7 +109,11 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != captureRequest) return
 
-        startService(Intent(this, OverlayService::class.java))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(Intent(this, OverlayService::class.java))
+        } else {
+            startService(Intent(this, OverlayService::class.java))
+        }
         if (resultCode == RESULT_OK && data != null) {
             val service = Intent(this, ScreenCaptureService::class.java).apply {
                 putExtra("resultCode", resultCode)
