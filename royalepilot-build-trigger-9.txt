@@ -1,0 +1,1 @@
+Rebuild Royale Pilot with embedded logo and automatic MediaProjection request.
