@@ -5,7 +5,7 @@ import kotlin.math.sqrt
 
 object GameScreenAnalyzer {
  data class RegionStats(val meanRed:Int,val meanGreen:Int,val meanBlue:Int,val brightness:Int,val purpleRatio:Float,val saturation:Int,val contrast:Int,val edgeRatio:Float,val samples:Int)
- data class Result(val width:Int,val height:Int,val arena:RegionStats,val bottomUi:RegionStats,val elixirBarCandidate:RegionStats,val cardSlotFeatures:List<RegionStats>,val sampledPixels:Int,val note:String)
+ data class Result(val width:Int,val height:Int,val arena:RegionStats,val bottomUi:RegionStats,val elixirBarCandidate:RegionStats,val cardSlotFeatures:List<RegionStats>,val sampledPixels:Int,val layoutSupported:Boolean,val note:String)
  fun analyze(bitmap:Bitmap):Result {
   // Координаты откалиброваны по присланному портретному скриншоту 688x1536.
   // Используются нормализованные доли, поэтому масштаб изображения не важен.
@@ -18,7 +18,7 @@ object GameScreenAnalyzer {
    val l=.225f+i*.195f
    sample(bitmap,l,.865f,(l+.17f).coerceAtMost(.995f),.952f)
   }
-  return Result(bitmap.width,bitmap.height,arena,bottom,elixir,slots,arena.samples+bottom.samples+elixir.samples+slots.sumOf{it.samples},"Зоны откалиброваны по одному портретному скриншоту; цветовые признаки не являются распознаванием карт или точного эликсира")
+  val supported=ScreenLayoutValidator.supportsCurrentCalibration(bitmap.width,bitmap.height)\n  val note=if(supported) "Портретная калибровка применена; цветовые признаки не распознают названия карт или точный эликсир" else "Формат экрана не соответствует портретной калибровке; координаты игровых зон ненадёжны"\n  return Result(bitmap.width,bitmap.height,arena,bottom,elixir,slots,arena.samples+bottom.samples+elixir.samples+slots.sumOf{it.samples},supported,note)
  }
  private fun sample(b:Bitmap,l:Float,t:Float,r:Float,bt:Float):RegionStats {
   val x0=(b.width*l).toInt().coerceIn(0,b.width-1); val y0=(b.height*t).toInt().coerceIn(0,b.height-1)
