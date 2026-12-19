@@ -51,9 +51,9 @@ object PilotRuntime {
         val count = frames.incrementAndGet()
 
         if (count == 1L || count % 15L == 0L) {
-            val slots = features.cardSlotFeatures.joinToString(" | ") {
-                "${it.meanRed},${it.meanGreen},${it.meanBlue}"
-            }
+            val slots = features.cardSlotFeatures.mapIndexed { index, it ->
+                "${index + 1}: RGB ${it.meanRed},${it.meanGreen},${it.meanBlue}; S ${it.saturation}; C ${it.contrast}"
+            }.joinToString(" | ")
             val changeText = diagnostic.changedCellsPercent?.let { "${it}% ячеек изменилось" }
                 ?: "ожидание второго кадра"
             OverlayService.updateDiagnostic(
