@@ -8,7 +8,7 @@ import kotlin.math.abs
  * This is a visual estimate, not a game-state/API reading. Calibration must be
  * verified against real device screenshots before it can drive gameplay.
  */
-internal object ElixirMeterAnalyzer {
+object ElixirMeterAnalyzer {
     data class Result(
         val fraction: Float?,
         val estimatedUnits: Float?,
