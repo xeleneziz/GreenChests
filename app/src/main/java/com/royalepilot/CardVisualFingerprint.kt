@@ -58,15 +58,26 @@ internal object CardVisualFingerprint {
         return Fingerprint(hash, IntArray(histogram.size) { histogram[it] * 1000 / total })
     }
 
-    fun match(query: Fingerprint, templates: List<Template>): Match? {
+    fun match(
+        query: Fingerprint,
+        templates: List<Template>,
+        minimumSimilarity: Float = 0.88f,
+        minimumLead: Float = 0.08f
+    ): Match? {
         if (templates.isEmpty()) return null
-        return templates.map { template ->
+        val ranked = templates.map { template ->
             val hashDistance = java.lang.Long.bitCount(query.differenceHash xor template.fingerprint.differenceHash)
             val colorDistance = query.colorHistogram.indices.sumOf {
                 abs(query.colorHistogram[it] - template.fingerprint.colorHistogram[it])
             } / 2000f
             val score = (1f - hashDistance / 64f) * 0.7f + (1f - colorDistance.coerceIn(0f, 1f)) * 0.3f
             Match(template.cardName, score.coerceIn(0f, 1f))
-        }.maxByOrNull { it.similarity }
+        }.sortedByDescending { it.similarity }
+
+        val best = ranked.first()
+        val second = ranked.getOrNull(1)?.similarity ?: 0f
+        // Refuse weak or ambiguous matches rather than guessing a card name.
+        if (best.similarity < minimumSimilarity || best.similarity - second < minimumLead) return null
+        return best
     }
 }
