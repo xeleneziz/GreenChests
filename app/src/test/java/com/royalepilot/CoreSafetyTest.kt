@@ -36,7 +36,7 @@ class CoreSafetyTest {
         assertTrue(result.messages[0].contains("без заметных изменений"))
     }
 
-    @Test fun detectorResetRequiresNewBaseline() {
+    @Test fun captureGateLimitsProcessingRateAndAllowsReset() {\n        val gate = CaptureFrameGate(125L)\n        assertTrue(gate.shouldProcess(1_000L))\n        assertFalse(gate.shouldProcess(1_124L))\n        assertTrue(gate.shouldProcess(1_125L))\n        gate.reset()\n        assertTrue(gate.shouldProcess(1_126L))\n    }\n\n    @Test fun portraitCalibrationRejectsLandscapeAndInvalidSizes() {\n        assertTrue(ScreenLayoutValidator.supportsCurrentCalibration(688, 1536))\n        assertFalse(ScreenLayoutValidator.supportsCurrentCalibration(1536, 688))\n        assertFalse(ScreenLayoutValidator.supportsCurrentCalibration(0, 1536))\n        assertFalse(ScreenLayoutValidator.supportsCurrentCalibration(1000, 1000))\n    }\n\n    @Test fun detectorResetRequiresNewBaseline() {
         val detector = CardSlotChangeDetector()
         detector.update(slots(100), 1)
         detector.reset()
