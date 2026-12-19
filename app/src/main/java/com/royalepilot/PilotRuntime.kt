@@ -86,10 +86,11 @@ object PilotRuntime {
             }
             val changeText = diagnostic.changedCellsPercent?.let { "${it}% ячеек изменилось" }
                 ?: "ожидание второго кадра"
-            val elixirText = if (features.layoutSupported) {
-                "Цвет зоны эликсира: ${(features.elixirBarCandidate.purpleRatio * 100).toInt()}% фиолетового (не количество эликсира)"
+            val elixir = features.elixirMeter
+            val elixirText = if (features.layoutSupported && elixir.estimatedUnits != null) {
+                "Эликсир: ~${"%.1f".format(java.util.Locale.US, elixir.estimatedUnits)}/10 • уверенность ${(elixir.confidence * 100).toInt()}% (предварительно)"
             } else {
-                "Зона эликсира: оценка отключена из-за неподходящего формата экрана"
+                "Эликсир: пока не определён • ${elixir.note}"
             }
             OverlayService.updateDiagnostic(
                 "Захват активен • кадров: $count\n" +
