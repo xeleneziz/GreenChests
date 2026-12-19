@@ -14,12 +14,13 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import java.util.concurrent.atomic.AtomicBoolean
 class ScreenCaptureService:Service(){
  private var projection:MediaProjection?=null;private var reader:ImageReader?=null;private var display:android.hardware.display.VirtualDisplay?=null
- private var worker:HandlerThread?=null;private var handler:Handler?=null;private val processing=AtomicBoolean(false);private val stopping=AtomicBoolean(false);private var frameCount=0L
+ private var worker:HandlerThread?=null;private var handler:Handler?=null;private val processing=AtomicBoolean(false);private val stopping=AtomicBoolean(false);private val frameGate=CaptureFrameGate(125L)
  override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
   if(intent?.action==ACTION_STOP){stopCapture();return START_NOT_STICKY};if(projection!=null)return START_STICKY
   createChannel();startForeground(10,notification())
@@ -38,6 +39,7 @@ class ScreenCaptureService:Service(){
   return START_NOT_STICKY
  }
  private fun processFrame(image:Image){
+  if(!frameGate.shouldProcess(SystemClock.elapsedRealtime()))return
   if(!processing.compareAndSet(false,true))return
   var padded:Bitmap?=null
   var frame:Bitmap?=null
@@ -67,7 +69,7 @@ class ScreenCaptureService:Service(){
    processing.set(false)
   }
  }
- private fun release(stopProjection:Boolean){display?.release();display=null;reader?.setOnImageAvailableListener(null,null);reader?.close();reader=null;if(stopProjection)projection?.stop();projection=null;worker?.quitSafely();worker=null;handler=null}
+ private fun release(stopProjection:Boolean){frameGate.reset();display?.release();display=null;reader?.setOnImageAvailableListener(null,null);reader?.close();reader=null;if(stopProjection)projection?.stop();projection=null;worker?.quitSafely();worker=null;handler=null}
  private fun stopCapture(){if(!stopping.compareAndSet(false,true))return;PilotRuntime.setCaptureReady(false);release(true);stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()}
  override fun onDestroy(){if(!stopping.get())stopCapture();super.onDestroy()}
  override fun onBind(intent:Intent?):IBinder?=null
