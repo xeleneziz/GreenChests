@@ -37,7 +37,7 @@ object PilotRuntime {
         if (!captureReady) return "Сначала запусти захват экрана"
         if (GameAccessibilityService.current == null) return "Включи службу специальных возможностей Royale Pilot"
         afkRequested.set(false)
-        return "Анализ активен. Автоигра пока не реализована."
+        return "АФК пока недоступен: карты и эликсир ещё не распознаются. Касания отключены; работает только наблюдение."
     }
 
     fun stopAfk() {
