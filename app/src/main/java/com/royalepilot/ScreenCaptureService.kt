@@ -35,7 +35,9 @@ class ScreenCaptureService:Service(){
    val w=metrics.widthPixels;val h=metrics.heightPixels;reader=ImageReader.newInstance(w,h,PixelFormat.RGBA_8888,2)
    projection?.registerCallback(object:MediaProjection.Callback(){override fun onStop(){stopCapture()}},handler)
    reader?.setOnImageAvailableListener({source->val image=source.acquireLatestImage()?:return@setOnImageAvailableListener;try{processFrame(image)}finally{image.close()}},handler)
-   display=projection?.createVirtualDisplay("RoyalePilotCapture",w,h,metrics.densityDpi,android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader?.surface,null,handler)\n   if(display==null)throw IllegalStateException("VirtualDisplay was not created")\n   handler?.postDelayed(watchdog,3000L)
+   display=projection?.createVirtualDisplay("RoyalePilotCapture",w,h,metrics.densityDpi,android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader?.surface,null,handler) 
+    if(display==null)throw IllegalStateException("VirtualDisplay was not created")
+    handler?.postDelayed(watchdog,3000L)
   }catch(_:Exception){stopCapture();OverlayService.updateDiagnostic("Не удалось запустить захват экрана • проверь системное разрешение и повтори запуск")}
   return START_NOT_STICKY
  }
