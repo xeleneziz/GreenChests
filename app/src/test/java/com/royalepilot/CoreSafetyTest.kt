@@ -1,0 +1,45 @@
+package com.royalepilot
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CoreSafetyTest {
+    private fun stats(r: Int, g: Int, b: Int, contrast: Int = 10) =
+        GameScreenAnalyzer.RegionStats(r, g, b, 100, 0f, 20, contrast, 0f, 100)
+
+    private fun slots(value: Int) = List(4) { stats(value, value, value) }
+
+    @Test fun tapCoordinatesRejectInvalidDimensionsAndNonFiniteValues() {
+        assertFalse(NormalizedTapValidator.isValid(.5f, .5f, 0, 100))
+        assertFalse(NormalizedTapValidator.isValid(.5f, .5f, 100, -1))
+        assertFalse(NormalizedTapValidator.isValid(Float.NaN, .5f, 100, 100))
+        assertFalse(NormalizedTapValidator.isValid(.5f, Float.POSITIVE_INFINITY, 100, 100))
+        assertFalse(NormalizedTapValidator.isValid(1.01f, .5f, 100, 100))
+        assertTrue(NormalizedTapValidator.isValid(0f, 1f, 100, 100))
+    }
+
+    @Test fun cardChangeRequiresThreeConsecutiveFrames() {
+        val detector = CardSlotChangeDetector()
+        detector.update(slots(100), 1)
+        val changed = slots(140)
+        assertTrue(detector.update(changed, 2).messages[0].contains("1/3"))
+        assertTrue(detector.update(changed, 3).messages[0].contains("2/3"))
+        assertTrue(detector.update(changed, 4).messages[0].contains("подтверждено"))
+    }
+
+    @Test fun transientChangeDoesNotConfirm() {
+        val detector = CardSlotChangeDetector()
+        detector.update(slots(100), 1)
+        detector.update(slots(140), 2)
+        val result = detector.update(slots(100), 3)
+        assertTrue(result.messages[0].contains("без заметных изменений"))
+    }
+
+    @Test fun detectorResetRequiresNewBaseline() {
+        val detector = CardSlotChangeDetector()
+        detector.update(slots(100), 1)
+        detector.reset()
+        assertTrue(detector.update(slots(150), 2).messages.all { it == "сбор образца" })
+    }
+}
