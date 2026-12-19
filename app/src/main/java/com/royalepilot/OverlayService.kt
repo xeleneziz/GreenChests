@@ -110,8 +110,14 @@ class OverlayService : Service() {
             x = dp(12)
             y = dp(120)
         }
-        wm?.addView(container, bubbleParams)
-        floatingView = container
+        try {
+            wm?.addView(container, bubbleParams)
+            floatingView = container
+        } catch (e: Exception) {
+            OverlayService.updateDiagnostic("Не удалось показать плавающий значок: проверь разрешение поверх других окон")
+            stopSelf()
+            return START_NOT_STICKY
+        }
 
         bubble.setOnClickListener { toggleMenu() }
         bubble.setOnTouchListener(object : View.OnTouchListener {
@@ -205,7 +211,11 @@ class OverlayService : Service() {
             x = (bp?.x ?: (12 * density).toInt()) + (72 * density).toInt()
             y = bp?.y ?: (120 * density).toInt()
         }
-        try { manager.addView(m, mp) } catch (_: Exception) {}
+        try {
+            manager.addView(m, mp)
+        } catch (_: Exception) {
+            status?.text = "Не удалось открыть меню. Закрой другие окна и нажми на значок ещё раз."
+        }
     }
 
     private fun makeButton(label: String, action: () -> Unit): Button =
