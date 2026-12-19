@@ -109,21 +109,26 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != captureRequest) return
 
+        if (resultCode != RESULT_OK || data == null) {
+            OverlayService.updateDiagnostic("Захват не разрешён. Плавающее окно не запускалось.")
+            return
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             startForegroundService(Intent(this, OverlayService::class.java))
         } else {
             startService(Intent(this, OverlayService::class.java))
         }
-        if (resultCode == RESULT_OK && data != null) {
-            val service = Intent(this, ScreenCaptureService::class.java).apply {
-                putExtra("resultCode", resultCode)
-                putExtra("projectionData", data)
-            }
-            startForegroundService(service)
-            OverlayService.updateDiagnostic("Захват экрана активен")
-        } else {
-            OverlayService.updateDiagnostic("Захват не разрешён. Нажми «Запустить Royale Pilot» ещё раз.")
+        val service = Intent(this, ScreenCaptureService::class.java).apply {
+            putExtra("resultCode", resultCode)
+            putExtra("projectionData", data)
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(service)
+        } else {
+            startService(service)
+        }
+        OverlayService.updateDiagnostic("Захват экрана запускается…")
         finish()
     }
 
