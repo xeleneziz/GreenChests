@@ -15,6 +15,9 @@ object PilotRuntime {
     @Volatile var lastGameFeatures: GameScreenAnalyzer.Result? = null
         private set
     private var previousCardSlots: List<GameScreenAnalyzer.RegionStats>? = null
+    private val slotChangeFrames = IntArray(4)
+    private val slotChangeConfirmedAt = LongArray(4) { Long.MIN_VALUE }
+    private val slotChangeMessages = MutableList(4) { "ожидание образца" }
 
     fun setCaptureReady(ready: Boolean) {
         captureReady = ready
@@ -24,6 +27,9 @@ object PilotRuntime {
             lastFrameResult = null
             lastGameFeatures = null
             previousCardSlots = null
+            slotChangeFrames.fill(0)
+            slotChangeConfirmedAt.fill(Long.MIN_VALUE)
+            slotChangeMessages.indices.forEach { slotChangeMessages[it] = "ожидание образца" }
             FrameDiagnostics.reset()
             OverlayService.updateDiagnostic("Захват экрана выключен")
         } else {
@@ -65,19 +71,45 @@ object PilotRuntime {
         lastFrameResult = diagnostic
         lastGameFeatures = features
         val count = frames.incrementAndGet()
-        val previousSlots = previousCardSlots
-        val slotChanges = features.cardSlotFeatures.mapIndexed { index, current ->
-            val previous = previousSlots?.getOrNull(index)
-            if (previous == null) "${index + 1}: сбор образца" else {
-                val rgbDelta = (kotlin.math.abs(current.meanRed - previous.meanRed) +
-                    kotlin.math.abs(current.meanGreen - previous.meanGreen) +
-                    kotlin.math.abs(current.meanBlue - previous.meanBlue)) / 3
-                val textureDelta = kotlin.math.abs(current.contrast - previous.contrast)
-                val changed = rgbDelta >= 18 || textureDelta >= 24
-                "${index + 1}: ${if (changed) "визуальное изменение" else "без заметных изменений"} (ΔRGB $rgbDelta)"
+        val baseline = previousCardSlots
+        if (baseline == null || baseline.size != features.cardSlotFeatures.size) {
+            previousCardSlots = features.cardSlotFeatures.toMutableList()
+            slotChangeMessages.indices.forEach { slotChangeMessages[it] = "сбор образца" }
+            slotChangeFrames.fill(0)
+            slotChangeConfirmedAt.fill(Long.MIN_VALUE)
+        } else {
+            val updatedBaseline = baseline.toMutableList()
+            features.cardSlotFeatures.forEachIndexed { index, current ->
+                val reference = baseline[index]
+                val rgbDelta = (kotlin.math.abs(current.meanRed - reference.meanRed) +
+                    kotlin.math.abs(current.meanGreen - reference.meanGreen) +
+                    kotlin.math.abs(current.meanBlue - reference.meanBlue)) / 3
+                val contrastDelta = kotlin.math.abs(current.contrast - reference.contrast)
+                val differs = rgbDelta >= 18 || contrastDelta >= 24
+                if (differs) {
+                    slotChangeFrames[index] = (slotChangeFrames[index] + 1).coerceAtMost(3)
+                    slotChangeMessages[index] = if (slotChangeFrames[index] >= 3) {
+                        updatedBaseline[index] = current
+                        slotChangeConfirmedAt[index] = count
+                        slotChangeFrames[index] = 0
+                        "изменение подтверждено"
+                    } else {
+                        "возможное изменение ${slotChangeFrames[index]}/3"
+                    }
+                } else {
+                    slotChangeFrames[index] = 0
+                    slotChangeMessages[index] = if (count - slotChangeConfirmedAt[index] <= 15L) {
+                        "изменение подтверждено"
+                    } else {
+                        "без заметных изменений"
+                    }
+                }
             }
+            previousCardSlots = updatedBaseline
+        }
+        val slotChanges = slotChangeMessages.mapIndexed { index, message ->
+            "${index + 1}: $message"
         }.joinToString(" | ")
-        previousCardSlots = features.cardSlotFeatures
 
         if (count == 1L || count % 15L == 0L) {
             val slots = features.cardSlotFeatures.mapIndexed { index, it ->
