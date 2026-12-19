@@ -98,7 +98,7 @@ object PilotRuntime {
                     }
                 } else {
                     slotChangeFrames[index] = 0
-                    slotChangeMessages[index] = if (count - slotChangeConfirmedAt[index] <= 15L) {
+                    slotChangeMessages[index] = if (slotChangeConfirmedAt[index] != Long.MIN_VALUE && count - slotChangeConfirmedAt[index] <= 15L) {
                         "изменение подтверждено"
                     } else {
                         "без заметных изменений"
