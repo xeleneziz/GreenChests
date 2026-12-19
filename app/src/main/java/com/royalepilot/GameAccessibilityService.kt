@@ -9,7 +9,7 @@ class GameAccessibilityService:AccessibilityService(){
  override fun onInterrupt(){PilotRuntime.stopAfk()}
  override fun onDestroy(){if(current===this)current=null;PilotRuntime.stopAfk();super.onDestroy()}
  fun tapNormalized(x:Float,y:Float,screenWidth:Int,screenHeight:Int,durationMs:Long=80L):Boolean{
-  if(screenWidth<=0||screenHeight<=0||x !in 0f..1f||y !in 0f..1f)return false
+  if(!NormalizedTapValidator.isValid(x,y,screenWidth,screenHeight))return false
   return tapScreen(x*(screenWidth-1),y*(screenHeight-1),durationMs)
  }
  fun tapScreen(x:Float,y:Float,durationMs:Long=80L):Boolean{
