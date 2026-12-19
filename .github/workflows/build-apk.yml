@@ -26,7 +26,15 @@ jobs:
           mkdir -p "$RUNNER_TEMP/royale-pilot"
           cp -a app build.gradle.kts settings.gradle.kts gradle.properties "$RUNNER_TEMP/royale-pilot/"
       - name: Build debug APK
-        run: gradle -p "$RUNNER_TEMP/royale-pilot" assembleDebug
+        run: |
+          for attempt in 1 2 3; do
+            if gradle -p "$RUNNER_TEMP/royale-pilot" assembleDebug --max-workers=2; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            echo "Gradle build failed; retrying after dependency repository cooldown ($attempt/3)"
+            sleep 35
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: RoyalePilot-debug
