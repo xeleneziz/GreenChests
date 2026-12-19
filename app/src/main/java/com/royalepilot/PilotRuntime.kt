@@ -41,6 +41,18 @@ object PilotRuntime {
         afkRequested.set(false)
     }
 
+    fun tapNormalized(x: Float, y: Float): String {
+        if (!captureReady) return "Касание отменено: захват экрана выключен"
+        if (!x.isFinite() || !y.isFinite() || x !in 0f..1f || y !in 0f..1f) {
+            return "Касание отменено: координаты вне экрана"
+        }
+        val frame = lastFrameResult ?: return "Касание отменено: ещё нет кадра экрана"
+        val service = GameAccessibilityService.current
+            ?: return "Касание отменено: служба управления не подключена"
+        val accepted = service.tapNormalized(x, y, frame.width, frame.height)
+        return if (accepted) "Команда касания передана Android" else "Android отклонил команду касания"
+    }
+
     fun isAfkRequested() = afkRequested.get()
 
     fun onFrame(bitmap: Bitmap) {
