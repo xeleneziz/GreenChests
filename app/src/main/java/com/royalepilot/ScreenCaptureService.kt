@@ -25,7 +25,7 @@ class ScreenCaptureService:Service(){
   createChannel();startForeground(10,notification())
   val code=intent?.getIntExtra("resultCode",0)?:0
   val data=if(Build.VERSION.SDK_INT>=33)intent?.getParcelableExtra("projectionData",Intent::class.java) else @Suppress("DEPRECATION")(intent?.getParcelableExtra("projectionData") as? Intent)
-  if(data==null||code==0){stopCapture();return START_NOT_STICKY}
+  if(data==null||code==0){stopCapture();OverlayService.updateDiagnostic("Нет разрешения на захват экрана • запусти его и подтверди системный запрос Android");return START_NOT_STICKY}
   try{
    val manager=getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager;projection=manager.getMediaProjection(code,data);PilotRuntime.setCaptureReady(true)
    worker=HandlerThread("RoyaleFrameWorker").also{it.start()};handler=Handler(worker!!.looper)
@@ -34,7 +34,7 @@ class ScreenCaptureService:Service(){
    projection?.registerCallback(object:MediaProjection.Callback(){override fun onStop(){stopCapture()}},handler)
    reader?.setOnImageAvailableListener({source->val image=source.acquireLatestImage()?:return@setOnImageAvailableListener;try{processFrame(image)}finally{image.close()}},handler)
    display=projection?.createVirtualDisplay("RoyalePilotCapture",w,h,metrics.densityDpi,android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader?.surface,null,handler)
-  }catch(_:Exception){stopCapture()}
+  }catch(_:Exception){stopCapture();OverlayService.updateDiagnostic("Не удалось запустить захват экрана • проверь системное разрешение и повтори запуск")}
   return START_NOT_STICKY
  }
  private fun processFrame(image:Image){
