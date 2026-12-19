@@ -4,6 +4,7 @@ import android.app.Service
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
@@ -21,9 +22,9 @@ import android.widget.TextView
 class OverlayService : Service() {
     private var wm: WindowManager? = null
     private var floatingView: View? = null
+    private var menu: ScrollView? = null
     private var status: TextView? = null
     private var afkButton: Button? = null
-    private var menu: ScrollView? = null
     private var afk = false
 
     override fun onCreate() {
@@ -37,47 +38,39 @@ class OverlayService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         val density = resources.displayMetrics.density
-        fun dp(value: Int) = (value * density).toInt()
+        fun dp(v: Int) = (v * density).toInt()
+        val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                   else WindowManager.LayoutParams.TYPE_PHONE
 
-        val container = FrameLayout(this)
         val bubble = ImageView(this).apply {
             setImageDrawable(packageManager.getApplicationIcon(packageName))
             scaleType = ImageView.ScaleType.FIT_CENTER
             setPadding(dp(5), dp(5), dp(5), dp(5))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
                 setColor(Color.WHITE)
                 setStroke(dp(2), Color.rgb(45, 115, 210))
             }
             elevation = dp(8).toFloat()
             contentDescription = "Открыть или закрыть меню Royale Pilot"
         }
-        val bubbleParams = FrameLayout.LayoutParams(dp(64), dp(64), Gravity.TOP or Gravity.START)
-        container.addView(bubble, bubbleParams)
+        val container = FrameLayout(this).apply {
+            addView(bubble, FrameLayout.LayoutParams(dp(64), dp(64)))
+        }
 
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), dp(8), dp(10), dp(10))
             setBackgroundColor(Color.argb(247, 20, 28, 42))
-            visibility = View.GONE
-            elevation = dp(7).toFloat()
         }
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val title = TextView(this).apply {
+        panel.addView(TextView(this).apply {
             text = "ROYALE PILOT"
             textSize = 14f
             setTextColor(Color.WHITE)
             setPadding(dp(4), dp(5), dp(4), dp(5))
-        }
-        header.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
-        panel.addView(header)
-
+        })
         status = TextView(this).apply {
             text = "Ожидание захвата экрана"
             setTextColor(Color.WHITE)
@@ -85,41 +78,25 @@ class OverlayService : Service() {
             setPadding(dp(4), dp(3), dp(4), dp(7))
         }
         panel.addView(status)
-
         panel.addView(makeButton("НАСТРОЙКИ УПРАВЛЕНИЯ") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         })
-
         afkButton = makeButton("АФК: ВЫКЛ") {
             if (afk) {
                 stopAfk("АФК выключен")
             } else {
-                val result = PilotRuntime.startAfk()
-                status?.text = result
+                status?.text = PilotRuntime.startAfk()
                 afk = PilotRuntime.isAfkRequested()
                 updateAfkButton()
             }
         }
         panel.addView(afkButton)
-
-        val panelScroll = ScrollView(this).apply {
+        menu = ScrollView(this).apply {
             isFillViewport = true
             addView(panel)
         }
-        val panelParams = FrameLayout.LayoutParams(dp(280), -2, Gravity.TOP or Gravity.START).apply {
-            leftMargin = dp(72)
-            topMargin = 0
-        }
-        container.addView(panelScroll, panelParams)
 
-        bubble.setOnClickListener {
-            panel.visibility = if (panel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-        }
-
-        val type = if (Build.VERSION.SDK_INT >= 26)
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        else WindowManager.LayoutParams.TYPE_PHONE
-        val params = WindowManager.LayoutParams(
+        val bubbleParams = WindowManager.LayoutParams(
             dp(64), dp(64), type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
@@ -128,30 +105,38 @@ class OverlayService : Service() {
             x = dp(12)
             y = dp(120)
         }
+        wm?.addView(container, bubbleParams)
+        floatingView = container
 
+        bubble.setOnClickListener { toggleMenu() }
         bubble.setOnTouchListener(object : View.OnTouchListener {
-            private var startX = 0
-            private var startY = 0
-            private var touchX = 0f
-            private var touchY = 0f
+            private var sx = 0
+            private var sy = 0
+            private var tx = 0f
+            private var ty = 0f
             private var dragged = false
             override fun onTouch(v: View, e: MotionEvent): Boolean {
                 when (e.action) {
                     MotionEvent.ACTION_DOWN -> {
-                        startX = params.x
-                        startY = params.y
-                        touchX = e.rawX
-                        touchY = e.rawY
-                        dragged = false
+                        sx = bubbleParams.x; sy = bubbleParams.y
+                        tx = e.rawX; ty = e.rawY; dragged = false
                         return true
                     }
                     MotionEvent.ACTION_MOVE -> {
-                        val dx = (e.rawX - touchX).toInt()
-                        val dy = (e.rawY - touchY).toInt()
+                        val dx = (e.rawX - tx).toInt()
+                        val dy = (e.rawY - ty).toInt()
                         if (kotlin.math.abs(dx) > dp(5) || kotlin.math.abs(dy) > dp(5)) dragged = true
-                        params.x = (startX + dx).coerceIn(0, resources.displayMetrics.widthPixels - dp(64))
-                        params.y = (startY + dy).coerceIn(0, resources.displayMetrics.heightPixels - dp(64))
-                        try { wm?.updateViewLayout(container, params) } catch (_: Exception) {}
+                        bubbleParams.x = (sx + dx).coerceIn(0, resources.displayMetrics.widthPixels - dp(64))
+                        bubbleParams.y = (sy + dy).coerceIn(0, resources.displayMetrics.heightPixels - dp(64))
+                        try { wm?.updateViewLayout(container, bubbleParams) } catch (_: Exception) {}
+                        try {
+                            menu?.takeIf { it.isAttachedToWindow }?.let {
+                                val mp = it.layoutParams as WindowManager.LayoutParams
+                                mp.x = bubbleParams.x + dp(72)
+                                mp.y = bubbleParams.y
+                                wm?.updateViewLayout(it, mp)
+                            }
+                        } catch (_: Exception) {}
                         return true
                     }
                     MotionEvent.ACTION_UP -> {
@@ -162,10 +147,30 @@ class OverlayService : Service() {
                 return true
             }
         })
-
-        wm?.addView(container, params)
-        floatingView = container
         return START_STICKY
+    }
+
+    private fun toggleMenu() {
+        val m = menu ?: return
+        val manager = wm ?: return
+        if (m.isAttachedToWindow) {
+            try { manager.removeView(m) } catch (_: Exception) {}
+            return
+        }
+        val density = resources.displayMetrics.density
+        val bp = floatingView?.layoutParams as? WindowManager.LayoutParams
+        val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                   else WindowManager.LayoutParams.TYPE_PHONE
+        val mp = WindowManager.LayoutParams(
+            (280 * density).toInt(), WindowManager.LayoutParams.WRAP_CONTENT, type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = (bp?.x ?: (12 * density).toInt()) + (72 * density).toInt()
+            y = bp?.y ?: (120 * density).toInt()
+        }
+        try { manager.addView(m, mp) } catch (_: Exception) {}
     }
 
     private fun makeButton(label: String, action: () -> Unit): Button =
@@ -189,6 +194,8 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         stopAfk("Плавающее окно закрыто")
+        menu?.let { try { if (it.isAttachedToWindow) wm?.removeView(it) } catch (_: Exception) {} }
+        menu = null
         floatingView?.let { try { wm?.removeView(it) } catch (_: Exception) {} }
         floatingView = null
         if (current === this) current = null
