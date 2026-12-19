@@ -1,0 +1,1 @@
+Build APK including Royale Pilot launcher icon.
