@@ -42,6 +42,7 @@ class ScreenCaptureService:Service(){
   return START_NOT_STICKY
  }
  private fun processFrame(image:Image){
+  lastFrameAt.set(SystemClock.elapsedRealtime())
   if(!frameGate.shouldProcess(SystemClock.elapsedRealtime()))return
   if(!processing.compareAndSet(false,true))return
   var padded:Bitmap?=null
