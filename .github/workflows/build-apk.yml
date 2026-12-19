@@ -21,9 +21,13 @@ jobs:
           accept-android-sdk-licenses: true
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Prepare isolated Royale Pilot project
+        run: |
+          mkdir -p "$RUNNER_TEMP/royale-pilot"
+          cp -a app build.gradle.kts settings.gradle.kts gradle.properties "$RUNNER_TEMP/royale-pilot/"
       - name: Build debug APK
-        run: gradle assembleDebug
+        run: gradle -p "$RUNNER_TEMP/royale-pilot" assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: RoyalePilot-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ runner.temp }}/royale-pilot/app/build/outputs/apk/debug/app-debug.apk
