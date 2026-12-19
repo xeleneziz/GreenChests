@@ -1,0 +1,1 @@
+Rebuild after simplifying Royale Pilot controls.
