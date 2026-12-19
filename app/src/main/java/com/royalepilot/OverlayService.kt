@@ -202,14 +202,25 @@ class OverlayService : Service() {
         val bp = floatingView?.layoutParams as? WindowManager.LayoutParams
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                    else WindowManager.LayoutParams.TYPE_PHONE
+        val menuWidth = (280 * density).toInt()
+        val menuHeight = (resources.displayMetrics.heightPixels * 0.58f).toInt()
+            .coerceAtLeast((220 * density).toInt())
+        val screenWidth = resources.displayMetrics.widthPixels
+        val screenHeight = resources.displayMetrics.heightPixels
+        val bubbleX = bp?.x ?: dp(12)
+        val bubbleY = bp?.y ?: dp(120)
+        val rightX = bubbleX + dp(72)
+        val menuX = if (rightX + menuWidth <= screenWidth - dp(8)) rightX
+                    else (bubbleX - menuWidth - dp(8)).coerceAtLeast(dp(8))
+        val menuY = bubbleY.coerceIn(dp(8), (screenHeight - menuHeight - dp(8)).coerceAtLeast(dp(8)))
         val mp = WindowManager.LayoutParams(
-            (280 * density).toInt(), WindowManager.LayoutParams.WRAP_CONTENT, type,
+            menuWidth, menuHeight, type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = (bp?.x ?: (12 * density).toInt()) + (72 * density).toInt()
-            y = bp?.y ?: (120 * density).toInt()
+            x = menuX
+            y = menuY
         }
         try {
             manager.addView(m, mp)
