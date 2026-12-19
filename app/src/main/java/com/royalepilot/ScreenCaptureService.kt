@@ -40,8 +40,7 @@ class ScreenCaptureService:Service(){
  private fun processFrame(image:Image){if(!processing.compareAndSet(false,true))return
   try{val plane=image.planes[0];val buffer=plane.buffer;val ps=plane.pixelStride;val padding=plane.rowStride-ps*image.width
    val padded=Bitmap.createBitmap(image.width+padding/ps,image.height,Bitmap.Config.ARGB_8888);padded.copyPixelsFromBuffer(buffer)
-   val frame=Bitmap.createBitmap(padded,0,0,image.width,image.height);padded.recycle();frameCount++;PilotRuntime.onFrame(frame)
-   OverlayService.updateDiagnostic("Экран захвачен • кадров: $frameCount • распознавание ещё не подключено");frame.recycle()
+   val frame=Bitmap.createBitmap(padded,0,0,image.width,image.height);padded.recycle();frameCount++;PilotRuntime.onFrame(frame);frame.recycle()
   }catch(_:Exception){OverlayService.updateDiagnostic("Ошибка обработки кадра")}finally{processing.set(false)}
  }
  private fun release(stopProjection:Boolean){display?.release();display=null;reader?.setOnImageAvailableListener(null,null);reader?.close();reader=null;if(stopProjection)projection?.stop();projection=null;worker?.quitSafely();worker=null;handler=null}
