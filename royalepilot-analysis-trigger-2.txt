@@ -1,0 +1,1 @@
+Build latest screen analyzer diagnostics.
