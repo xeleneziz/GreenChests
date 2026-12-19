@@ -4,12 +4,12 @@ import android.app.Service
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
-import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
@@ -18,7 +18,7 @@ import android.widget.TextView
 
 class OverlayService : Service() {
     private var wm: WindowManager? = null
-    private var panel: LinearLayout? = null
+    private var floatingView: LinearLayout? = null
     private var status: TextView? = null
     private var afkButton: Button? = null
     private var afk = false
@@ -29,38 +29,49 @@ class OverlayService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (panel != null) return START_STICKY
+        if (floatingView != null) return START_STICKY
+        if (!Settings.canDrawOverlays(this)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
 
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        val content = LinearLayout(this).apply {
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(14, 10, 14, 10)
-            setBackgroundColor(Color.argb(240, 25, 30, 40))
+            setPadding(12, 8, 12, 10)
+            setBackgroundColor(Color.argb(246, 20, 28, 42))
         }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val title = TextView(this).apply {
+            text = "ROYALE PILOT"
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setPadding(4, 8, 4, 8)
+        }
+        header.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
+        val close = Button(this).apply {
+            text = "✕"
+            textSize = 14f
+            setPadding(0, 0, 0, 0)
+            minWidth = 42
+            setOnClickListener { stopSelf() }
+        }
+        header.addView(close, LinearLayout.LayoutParams(42, 42))
+        root.addView(header)
 
         status = TextView(this).apply {
-            text = "Royale Pilot • ожидание"
+            text = "Ожидание захвата экрана"
             setTextColor(Color.WHITE)
             textSize = 12f
-            setPadding(4, 4, 4, 8)
+            setPadding(4, 4, 4, 10)
         }
-        content.addView(status)
+        root.addView(status)
 
-        content.addView(makeButton("ЗАПУСТИТЬ ЗАХВАТ ЭКРАНА") {
-            val i = Intent(this, MainActivity::class.java).apply {
-                action = MainActivity.ACTION_CAPTURE
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            }
-            startActivity(i)
-        })
-
-        content.addView(makeButton("ОСТАНОВИТЬ ЗАХВАТ ЭКРАНА") {
-            stopService(Intent(this, ScreenCaptureService::class.java))
-            PilotRuntime.setCaptureReady(false)
-            status?.text = "Захват экрана остановлен"
-        })
-
-        content.addView(makeButton("НАСТРОЙКИ УПРАВЛЕНИЯ") {
+        root.addView(makeButton("НАСТРОЙКИ УПРАВЛЕНИЯ") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         })
 
@@ -74,27 +85,23 @@ class OverlayService : Service() {
                 stopAfk("АФК остановлен")
             }
         }
-        content.addView(afkButton)
+        root.addView(afkButton)
 
-        content.addView(makeButton("ЭКСТРЕННЫЙ СТОП") {
+        root.addView(makeButton("ЭКСТРЕННЫЙ СТОП") {
             stopAfk("Экстренная остановка")
         })
-
-        content.addView(makeButton("СКРЫТЬ ПЛАВАЮЩЕЕ МЕНЮ") {
-            stopSelf()
-        })
+        root.addView(makeButton("ЗАКРЫТЬ ОКНО") { stopSelf() })
 
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            addView(content)
+            addView(root)
         }
-
         val type = if (Build.VERSION.SDK_INT >= 26)
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         else WindowManager.LayoutParams.TYPE_PHONE
 
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            (resources.displayMetrics.widthPixels * 0.78f).toInt(),
             WindowManager.LayoutParams.WRAP_CONTENT,
             type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
@@ -102,43 +109,39 @@ class OverlayService : Service() {
         ).apply {
             gravity = Gravity.TOP or Gravity.END
             x = 12
-            y = 120
-            width = (resources.displayMetrics.widthPixels * 0.78f).toInt()
-            height = (resources.displayMetrics.heightPixels * 0.72f).toInt()
+            y = 110
         }
 
-        scroll.setOnTouchListener(object : android.view.View.OnTouchListener {
+        header.setOnTouchListener(object : View.OnTouchListener {
             private var startX = 0
             private var startY = 0
             private var touchX = 0f
             private var touchY = 0f
-            override fun onTouch(v: android.view.View, e: MotionEvent): Boolean {
+            override fun onTouch(v: View, e: MotionEvent): Boolean {
                 when (e.action) {
                     MotionEvent.ACTION_DOWN -> {
                         startX = params.x
                         startY = params.y
                         touchX = e.rawX
                         touchY = e.rawY
-                        return false
+                        return true
                     }
                     MotionEvent.ACTION_MOVE -> {
                         params.x = startX - (e.rawX - touchX).toInt()
                         params.y = startY + (e.rawY - touchY).toInt()
-                        wm?.updateViewLayout(scroll, params)
+                        try { wm?.updateViewLayout(scroll, params) } catch (_: Exception) {}
                         return true
                     }
+                    MotionEvent.ACTION_UP -> return true
                 }
                 return false
             }
         })
 
         wm?.addView(scroll, params)
-        panel = content
         floatingView = scroll
         return START_STICKY
     }
-
-    private var floatingView: ScrollView? = null
 
     private fun makeButton(label: String, action: () -> Unit): Button =
         Button(this).apply {
@@ -156,9 +159,8 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         stopAfk("Плавающее меню закрыто")
-        floatingView?.let { wm?.removeView(it) }
+        floatingView?.let { try { wm?.removeView(it) } catch (_: Exception) {} }
         floatingView = null
-        panel = null
         if (current === this) current = null
         super.onDestroy()
     }
