@@ -14,6 +14,7 @@ object PilotRuntime {
         private set
     @Volatile var lastGameFeatures: GameScreenAnalyzer.Result? = null
         private set
+    private var previousCardSlots: List<GameScreenAnalyzer.RegionStats>? = null
 
     fun setCaptureReady(ready: Boolean) {
         captureReady = ready
@@ -22,9 +23,11 @@ object PilotRuntime {
             frames.set(0)
             lastFrameResult = null
             lastGameFeatures = null
+            previousCardSlots = null
             FrameDiagnostics.reset()
             OverlayService.updateDiagnostic("Захват экрана выключен")
         } else {
+            previousCardSlots = null
             FrameDiagnostics.reset()
             OverlayService.updateDiagnostic("Захват включён • проверка кадров запущена")
         }
@@ -62,6 +65,19 @@ object PilotRuntime {
         lastFrameResult = diagnostic
         lastGameFeatures = features
         val count = frames.incrementAndGet()
+        val previousSlots = previousCardSlots
+        val slotChanges = features.cardSlotFeatures.mapIndexed { index, current ->
+            val previous = previousSlots?.getOrNull(index)
+            if (previous == null) "${index + 1}: сбор образца" else {
+                val rgbDelta = (kotlin.math.abs(current.meanRed - previous.meanRed) +
+                    kotlin.math.abs(current.meanGreen - previous.meanGreen) +
+                    kotlin.math.abs(current.meanBlue - previous.meanBlue)) / 3
+                val textureDelta = kotlin.math.abs(current.contrast - previous.contrast)
+                val changed = rgbDelta >= 18 || textureDelta >= 24
+                "${index + 1}: ${if (changed) "визуальное изменение" else "без заметных изменений"} (ΔRGB $rgbDelta)"
+            }
+        }.joinToString(" | ")
+        previousCardSlots = features.cardSlotFeatures
 
         if (count == 1L || count % 15L == 0L) {
             val slots = features.cardSlotFeatures.mapIndexed { index, it ->
