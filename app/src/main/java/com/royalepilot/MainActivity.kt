@@ -78,9 +78,8 @@ class MainActivity : Activity() {
             textSize = 14f
             setOnClickListener {
                 stopService(Intent(this@MainActivity, OverlayService::class.java))
-                startService(Intent(this@MainActivity, ScreenCaptureService::class.java).apply {
-                    action = ScreenCaptureService.ACTION_STOP
-                })
+                stopService(Intent(this@MainActivity, ScreenCaptureService::class.java))
+                OverlayService.updateDiagnostic("Плавающее окно и захват экрана выключены")
             }
         }, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
