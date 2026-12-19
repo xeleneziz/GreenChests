@@ -72,6 +72,22 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ))
+
+        root.addView(Button(this).apply {
+            text = "ВЫКЛЮЧИТЬ ПЛАВАЮЩЕЕ ОКНО"
+            textSize = 14f
+            setOnClickListener {
+                stopService(Intent(this@MainActivity, OverlayService::class.java))
+                startService(Intent(this@MainActivity, ScreenCaptureService::class.java).apply {
+                    action = ScreenCaptureService.ACTION_STOP
+                })
+            }
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            topMargin = (12 * resources.displayMetrics.density).toInt()
+        })
         setContentView(root)
     }
 
