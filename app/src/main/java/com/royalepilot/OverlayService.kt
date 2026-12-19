@@ -1,6 +1,9 @@
 package com.royalepilot
 
 import android.app.Service
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -30,6 +33,8 @@ class OverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         current = this
+        createOverlayNotificationChannel()
+        startForeground(11, buildOverlayNotification())
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -150,6 +155,36 @@ class OverlayService : Service() {
         return START_STICKY
     }
 
+
+    private fun createOverlayNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                OVERLAY_CHANNEL_ID,
+                "Плавающее окно Royale Pilot",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Показывает, что плавающее управление Royale Pilot работает"
+                setShowBadge(false)
+            }
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    private fun buildOverlayNotification(): Notification {
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, OVERLAY_CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
+        return builder
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle("Royale Pilot активен")
+            .setContentText("Плавающее окно работает • выключить можно в приложении")
+            .setOngoing(true)
+            .build()
+    }
+
     private fun toggleMenu() {
         val m = menu ?: return
         val manager = wm ?: return
@@ -199,12 +234,14 @@ class OverlayService : Service() {
         floatingView?.let { try { wm?.removeView(it) } catch (_: Exception) {} }
         floatingView = null
         if (current === this) current = null
+        stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
+        private const val OVERLAY_CHANNEL_ID = "royale_pilot_overlay"
         @Volatile private var current: OverlayService? = null
         fun updateDiagnostic(message: String) {
             current?.status?.post { current?.status?.text = message }
