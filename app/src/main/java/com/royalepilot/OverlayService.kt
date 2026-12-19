@@ -18,7 +18,7 @@ import android.widget.TextView
 
 class OverlayService : Service() {
     private var wm: WindowManager? = null
-    private var floatingView: LinearLayout? = null
+    private var floatingView: View? = null
     private var status: TextView? = null
     private var afkButton: Button? = null
     private var afk = false
