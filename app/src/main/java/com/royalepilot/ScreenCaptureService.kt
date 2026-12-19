@@ -49,13 +49,15 @@ class ScreenCaptureService:Service(){
    if(ps<=0||image.width<=0||image.height<=0)throw IllegalStateException("Некорректный размер кадра")
    val padding=image.planes[0].rowStride-ps*image.width
    if(padding<0)throw IllegalStateException("Некорректная длина строки кадра")
-   padded=Bitmap.createBitmap(image.width+padding/ps,image.height,Bitmap.Config.ARGB_8888)
-   padded.copyPixelsFromBuffer(buffer)
-   frame=Bitmap.createBitmap(padded,0,0,image.width,image.height)
-   padded.recycle()
+   val paddedBitmap=Bitmap.createBitmap(image.width+padding/ps,image.height,Bitmap.Config.ARGB_8888)
+   padded=paddedBitmap
+   paddedBitmap.copyPixelsFromBuffer(buffer)
+   val frameBitmap=Bitmap.createBitmap(paddedBitmap,0,0,image.width,image.height)
+   frame=frameBitmap
+   paddedBitmap.recycle()
    padded=null
-   frame.let{PilotRuntime.onFrame(it)}
-   frame.recycle()
+   PilotRuntime.onFrame(frameBitmap)
+   frameBitmap.recycle()
    frame=null
   }catch(_:Exception){
    OverlayService.updateDiagnostic("Ошибка обработки кадра • повторная попытка на следующем кадре")
