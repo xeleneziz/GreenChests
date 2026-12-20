@@ -97,7 +97,7 @@ object CardEmbeddingAnalyzer {
         val embeddings = try {
             activeSession.run(mapOf(inputName to tensor)).use { result ->
                 @Suppress("UNCHECKED_CAST")
-                (result.get(outputName).value as Array<FloatArray>)
+                (result.get(outputName).getValue() as Array<FloatArray>)
             }
         } finally {
             tensor.close()
