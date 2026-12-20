@@ -16,6 +16,7 @@ object PilotRuntime {
         private set
     @Volatile var lastGameFeatures: GameScreenAnalyzer.Result? = null
         private set
+    @Volatile private var lastBattlefield: BattlefieldAnalyzer.Result? = null
     @Volatile private var lastCardPredictions: List<CardEmbeddingAnalyzer.Prediction> = emptyList()
     @Volatile private var cardModelError: String? = null
     @Volatile private var lastElixirReading: ElixirDigitReader.Reading? = null
@@ -45,6 +46,7 @@ object PilotRuntime {
             frames.set(0)
             lastFrameResult = null
             lastGameFeatures = null
+            lastBattlefield = null
             lastCardPredictions = emptyList()
             lastElixirReading = null
             cardModelError = null
@@ -77,6 +79,15 @@ object PilotRuntime {
             return "Касание отменено: координаты вне экрана"
         }
         val frame = lastFrameResult ?: return "Касание отменено: ещё нет кадра экрана"
+        val features = lastGameFeatures
+            ?: return "Касание отменено: нет анализа игрового экрана"
+        val battlefield = lastBattlefield
+        if (!SafeActionGate.allowsArenaTap(
+                x, y, frame.width, frame.height,
+                features.layoutSupported, battlefield?.arenaVisible == true
+            )) {
+            return "Касание отменено: координаты вне подтверждённой игровой арены"
+        }
         val service = GameAccessibilityService.current
             ?: return "Касание отменено: служба управления не подключена"
         val accepted = service.tapNormalized(x, y, frame.width, frame.height)
@@ -91,6 +102,7 @@ object PilotRuntime {
         val battlefield = BattlefieldAnalyzer.analyze(bitmap)
         lastFrameResult = diagnostic
         lastGameFeatures = features
+        lastBattlefield = battlefield
         val count = frames.incrementAndGet()
 
         if (features.layoutSupported && count % 4L == 0L) {
