@@ -140,7 +140,7 @@ object PilotRuntime {
                     "Модель карт не загружена" + (cardModelError?.let { " • " + it } ?: "")
                 lastCardPredictions.size != 4 ->
                     "Ожидание распознавания четырёх слотов"
-                else -> lastCardPredictions.joinToString("\\n") { prediction ->
+                else -> lastCardPredictions.joinToString("\n") { prediction ->
                     val label = when {
                         prediction.confirmed && prediction.candidate == null -> "Пусто"
                         prediction.confirmed -> prediction.name ?: "Неизвестно"
@@ -176,10 +176,10 @@ object PilotRuntime {
             }
 
             OverlayService.updateDiagnostic(
-                "ПРОВЕРКА РАСПОЗНАВАНИЯ\\n" +
-                "КАРТЫ\\n" + cardLines + "\\n" +
-                "ЭЛИКСИР\\n" + elixirLine + "\\n" +
-                "СТАТУС\\n" + overall + "\\n" +
+                "ПРОВЕРКА РАСПОЗНАВАНИЯ\n" +
+                "КАРТЫ\n" + cardLines + "\n" +
+                "ЭЛИКСИР\n" + elixirLine + "\n" +
+                "СТАТУС\n" + overall + "\n" +
                 "Кадров обработано: " + count
             )
         }
