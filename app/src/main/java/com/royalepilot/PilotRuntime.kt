@@ -86,7 +86,14 @@ object PilotRuntime {
             }
             val changeText = diagnostic.changedCellsPercent?.let { "${it}% ячеек изменилось" }
                 ?: "ожидание второго кадра"
-            val recognizedCards = if (features.layoutSupported) {\n                val templates = CardTemplateRepository.templates()\n                features.cardFingerprints.mapIndexed { index, fingerprint ->\n                    val match = CardVisualFingerprint.match(fingerprint, templates)\n                    "${index + 1}: ${match?.let { it.cardName + " (" + (it.similarity * 100).toInt() + "%)" } ?: "не определена"}"\n                }.joinToString(" | ")\n            } else "недоступно"\n            val elixir = features.elixirMeter
+            val recognizedCards = if (features.layoutSupported) {
+                val templates = CardTemplateRepository.templates()
+                features.cardFingerprints.mapIndexed { index, fingerprint ->
+                    val match = CardVisualFingerprint.match(fingerprint, templates)
+                    "${index + 1}: ${match?.let { it.cardName + " (" + (it.similarity * 100).toInt() + "%)" } ?: "не определена"}"
+                }.joinToString(" | ")
+            } else "недоступно"
+            val elixir = features.elixirMeter
             val elixirText = if (features.layoutSupported && elixir.estimatedUnits != null) {
                 "Эликсир: ~${"%.1f".format(java.util.Locale.US, elixir.estimatedUnits)}/10 • уверенность ${(elixir.confidence * 100).toInt()}% (предварительно)"
             } else {
@@ -99,7 +106,7 @@ object PilotRuntime {
                 "$elixirText\n" +
                 "Профили 4 слотов (только цветовые признаки): $slots\n" +
                 "Изменения слотов: $slotChanges\n" +
-                "Карты: $recognizedCards\\n${CardTemplateRepository.status}\\nЭликсир пока предварительный"
+                "Карты: $recognizedCards\n${CardTemplateRepository.status}\nЭликсир пока предварительный"
             )
         }
     }
