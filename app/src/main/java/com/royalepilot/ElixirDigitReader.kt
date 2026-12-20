@@ -84,7 +84,7 @@ object ElixirDigitReader {
         val output = try {
             active.run(mapOf(active.inputNames.first() to tensor)).use { result ->
                 @Suppress("UNCHECKED_CAST")
-                result.get(active.outputNames.first()).get().value as Array<Array<FloatArray>>
+                result.get(active.outputNames.first()).get().getValue() as Array<Array<FloatArray>>
             }
         } finally {
             tensor.close()
