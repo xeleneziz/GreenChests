@@ -132,52 +132,55 @@ object PilotRuntime {
             "отключено: формат экрана не соответствует калибровке"
         }
 
-        if (count == 1L || count % 15L == 0L) {
-            val slots = if (features.layoutSupported) {
-                features.cardSlotFeatures.mapIndexed { index, stats ->
-                    (index + 1).toString() + ": RGB " + stats.meanRed + "," + stats.meanGreen + "," +
-                        stats.meanBlue + "; S " + stats.saturation + "; C " + stats.contrast
-                }.joinToString(" | ")
-            } else {
-                "не отображаются: зонам нельзя доверять на этом формате экрана"
-            }
-            val changeText = diagnostic.changedCellsPercent?.let { it.toString() + "% ячеек изменилось" }
-                ?: "ожидание второго кадра"
-            val recognizedCards = when {
-                !CardEmbeddingAnalyzer.isReady -> "модель не готова" + (cardModelError?.let { " (" + it + ")" } ?: "")
-                lastCardPredictions.size != 4 -> "ожидание анализа четырёх слотов"
-                else -> lastCardPredictions.joinToString(" | ") { prediction ->
-                    val label = if (prediction.confirmed) {
-                        prediction.name ?: "пусто"
-                    } else {
-                        "кандидат " + (prediction.candidate ?: "?") + "?"
+        if (count == 1L || count % 4L == 0L) {
+            val cardLines = when {
+                !features.layoutSupported ->
+                    "Расположение экрана не поддерживается"
+                !CardEmbeddingAnalyzer.isReady ->
+                    "Модель карт не загружена" + (cardModelError?.let { " • " + it } ?: "")
+                lastCardPredictions.size != 4 ->
+                    "Ожидание распознавания четырёх слотов"
+                else -> lastCardPredictions.joinToString("\\n") { prediction ->
+                    val label = when {
+                        prediction.confirmed && prediction.candidate == null -> "Пусто"
+                        prediction.confirmed -> prediction.name ?: "Неизвестно"
+                        prediction.candidate != null -> "Возможно: " + prediction.candidate
+                        else -> "Не распознано"
                     }
-                    (prediction.slot + 1).toString() + ": " + label +
-                        " (" + String.format(Locale.US, "%.2f", prediction.similarity) + ")"
+                    val similarity = String.format(Locale.US, "%.2f", prediction.similarity)
+                    (prediction.slot + 1).toString() + ". " + label + " • сходство " + similarity
                 }
             }
-            val elixir = features.elixirMeter
+
             val ocr = lastElixirReading
-            val elixirText = when {
-                !features.layoutSupported -> "Эликсир: OCR отключён • неподтверждённая раскладка"
-                ocr != null -> "Эликсир: " + ocr.value + "/10 • OCR " +
-                    (ocr.confidence * 100).toInt() + "% уверенности"
-                elixir.estimatedUnits != null -> "Эликсир: ~" +
-                    String.format(Locale.US, "%.1f", elixir.estimatedUnits) +
-                    "/10 • шкала, предварительно; OCR не подтвердил" +
-                    (elixirModelError?.let { " (" + it + ")" } ?: "")
-                else -> "Эликсир: не определён • OCR не подтвердил" +
-                    (elixirModelError?.let { " (" + it + ")" } ?: "") + " • " + elixir.note
+            val elixirLine = when {
+                !features.layoutSupported -> "Не проверяется: неподдерживаемая раскладка"
+                ocr != null -> ocr.value.toString() + "/10 • уверенность " +
+                    (ocr.confidence * 100).toInt() + "%"
+                else -> {
+                    val estimate = features.elixirMeter.estimatedUnits
+                    "Не распознано" +
+                        (estimate?.let { " • примерная шкала: " +
+                            String.format(Locale.US, "%.1f", it) + "/10" } ?: "") +
+                        (elixirModelError?.let { " • ошибка: " + it } ?: "")
+                }
             }
+
+            val overall = when {
+                !features.layoutSupported -> "Нужна поддерживаемая раскладка экрана"
+                !CardEmbeddingAnalyzer.isReady || !ElixirDigitReader.isReady ->
+                    "Модель распознавания не готова"
+                lastCardPredictions.size == 4 && ocr != null ->
+                    "Получены результаты по картам и эликсиру"
+                else -> "Анализ идёт • часть данных пока не распознана"
+            }
+
             OverlayService.updateDiagnostic(
-                "Захват активен • кадров: " + count + "\n" +
-                "Экран: " + features.width + "×" + features.height + " • яркость: " + diagnostic.meanLuma + "\n" +
-                "Изменение изображения: " + changeText + "\n" +
-                elixirText + "\n" +
-                "Профили 4 слотов: " + slots + "\n" +
-                "Изменения слотов: " + slotChanges + "\n" +
-                "Распознавание карт: " + recognizedCards + "\n" +
-                "Названия предварительные до проверки на реальном скриншоте"
+                "ПРОВЕРКА РАСПОЗНАВАНИЯ\\n" +
+                "КАРТЫ\\n" + cardLines + "\\n" +
+                "ЭЛИКСИР\\n" + elixirLine + "\\n" +
+                "СТАТУС\\n" + overall + "\\n" +
+                "Кадров обработано: " + count
             )
         }
     }
