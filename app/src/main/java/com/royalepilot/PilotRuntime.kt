@@ -14,7 +14,7 @@ object PilotRuntime {
         private set
     @Volatile var lastGameFeatures: GameScreenAnalyzer.Result? = null
         private set
-    private val cardSlotDetector = CardSlotChangeDetector()
+    private val cardSlotDetector = CardSlotChangeDetector()\n    @Volatile private var cardTemplatesStarted = false
 
     fun setCaptureReady(ready: Boolean) {
         captureReady = ready
@@ -60,7 +60,7 @@ object PilotRuntime {
     fun isAfkRequested() = afkRequested.get()
 
     fun onFrame(bitmap: Bitmap) {
-        val diagnostic = FrameDiagnostics.inspect(bitmap)
+        if (!cardTemplatesStarted) {\n            cardTemplatesStarted = true\n            CardTemplateRepository.start(AppContextHolder.context)\n        }\n        val diagnostic = FrameDiagnostics.inspect(bitmap)
         val features = GameScreenAnalyzer.analyze(bitmap)
         lastFrameResult = diagnostic
         lastGameFeatures = features
@@ -86,7 +86,7 @@ object PilotRuntime {
             }
             val changeText = diagnostic.changedCellsPercent?.let { "${it}% ячеек изменилось" }
                 ?: "ожидание второго кадра"
-            val elixir = features.elixirMeter
+            val recognizedCards = if (features.layoutSupported) {\n                val templates = CardTemplateRepository.templates()\n                features.cardFingerprints.mapIndexed { index, fingerprint ->\n                    val match = CardVisualFingerprint.match(fingerprint, templates)\n                    "${index + 1}: ${match?.let { it.cardName + " (" + (it.similarity * 100).toInt() + "%)" } ?: "не определена"}"\n                }.joinToString(" | ")\n            } else "недоступно"\n            val elixir = features.elixirMeter
             val elixirText = if (features.layoutSupported && elixir.estimatedUnits != null) {
                 "Эликсир: ~${"%.1f".format(java.util.Locale.US, elixir.estimatedUnits)}/10 • уверенность ${(elixir.confidence * 100).toInt()}% (предварительно)"
             } else {
@@ -99,7 +99,7 @@ object PilotRuntime {
                 "$elixirText\n" +
                 "Профили 4 слотов (только цветовые признаки): $slots\n" +
                 "Изменения слотов: $slotChanges\n" +
-                "Названия карт и точный эликсир не распознаются"
+                "Карты: $recognizedCards\\n${CardTemplateRepository.status}\\nЭликсир пока предварительный"
             )
         }
     }
