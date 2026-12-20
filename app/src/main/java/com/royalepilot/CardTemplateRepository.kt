@@ -77,21 +77,12 @@ object CardTemplateRepository {
 
     private fun loadCard(name: String, address: String, id: Int, cache: File): CardLoadResult {
         val file = File(cache, "$id.png")
-        var bitmap = if (file.isFile && file.length() in 1L..MAX_IMAGE_BYTES) {
-            BitmapFactory.decodeFile(file.absolutePath)
-        } else null
+        var bitmap = decodeSafe(file)
 
         if (bitmap == null) {
             file.delete()
             if (!download(address, file)) return CardLoadResult(null, false)
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(file.absolutePath, bounds)
-            if (bounds.outWidth !in 32..MAX_IMAGE_DIMENSION ||
-                bounds.outHeight !in 32..MAX_IMAGE_DIMENSION) {
-                file.delete()
-                return CardLoadResult(null, false)
-            }
-            bitmap = BitmapFactory.decodeFile(file.absolutePath)
+            bitmap = decodeSafe(file)
         }
 
         if (bitmap == null) {
@@ -114,6 +105,15 @@ object CardTemplateRepository {
         } finally {
             bitmap.recycle()
         }
+    }
+
+    private fun decodeSafe(file: File): android.graphics.Bitmap? {
+        if (!file.isFile || file.length() !in 1L..MAX_IMAGE_BYTES) return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        if (bounds.outWidth !in 32..MAX_IMAGE_DIMENSION ||
+            bounds.outHeight !in 32..MAX_IMAGE_DIMENSION) return null
+        return BitmapFactory.decodeFile(file.absolutePath)
     }
 
     private fun download(address: String, destination: File): Boolean {
