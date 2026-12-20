@@ -18,16 +18,23 @@ object PilotRuntime {
         private set
     @Volatile private var lastCardPredictions: List<CardEmbeddingAnalyzer.Prediction> = emptyList()
     @Volatile private var cardModelError: String? = null
+    @Volatile private var lastElixirReading: ElixirDigitReader.Reading? = null
+    @Volatile private var elixirModelError: String? = null
     private val cardSlotDetector = CardSlotChangeDetector()
 
     fun initializeCardRecognition(context: Context) {
         try {
             CardEmbeddingAnalyzer.initialize(context)
             cardModelError = null
-            OverlayService.updateDiagnostic("Модель распознавания карт загружена • ожидание игрового кадра")
+            ElixirDigitReader.initialize(context)
+            elixirModelError = null
+            OverlayService.updateDiagnostic("Модели распознавания карт и эликсира загружены • ожидание игрового кадра")
         } catch (error: Exception) {
             cardModelError = error.javaClass.simpleName
-            OverlayService.updateDiagnostic("Модель карт не загружена • " + error.javaClass.simpleName)
+            lastCardPredictions = emptyList()
+            elixirModelError = error.javaClass.simpleName
+            lastElixirReading = null
+            OverlayService.updateDiagnostic("Ошибка загрузки моделей распознавания • " + error.javaClass.simpleName)
         }
     }
 
@@ -39,6 +46,9 @@ object PilotRuntime {
             lastFrameResult = null
             lastGameFeatures = null
             lastCardPredictions = emptyList()
+            lastElixirReading = null
+            cardModelError = null
+            elixirModelError = null
             cardSlotDetector.reset()
             FrameDiagnostics.reset()
             OverlayService.updateDiagnostic("Захват экрана выключен")
@@ -82,13 +92,34 @@ object PilotRuntime {
         lastGameFeatures = features
         val count = frames.incrementAndGet()
 
-        if (features.layoutSupported && count % 4L == 0L && CardEmbeddingAnalyzer.isReady) {
-            try {
-                lastCardPredictions = CardEmbeddingAnalyzer.recognize(bitmap)
-                cardModelError = null
-            } catch (error: Exception) {
-                cardModelError = error.javaClass.simpleName
+        if (features.layoutSupported && count % 4L == 0L) {
+            if (CardEmbeddingAnalyzer.isReady) {
+                try {
+                    lastCardPredictions = CardEmbeddingAnalyzer.recognize(bitmap)
+                    cardModelError = null
+                } catch (error: Exception) {
+                    // Never keep labels from an older frame after inference fails.
+                    lastCardPredictions = emptyList()
+                    cardModelError = error.javaClass.simpleName
+                }
+            } else {
+                lastCardPredictions = emptyList()
             }
+            if (ElixirDigitReader.isReady) {
+                try {
+                    lastElixirReading = ElixirDigitReader.read(bitmap)
+                    elixirModelError = null
+                } catch (error: Exception) {
+                    // A failed OCR frame invalidates the previous OCR value.
+                    lastElixirReading = null
+                    elixirModelError = error.javaClass.simpleName
+                }
+            } else {
+                lastElixirReading = null
+            }
+        } else if (!features.layoutSupported) {
+            lastCardPredictions = emptyList()
+            lastElixirReading = null
         }
 
         val slotChanges = if (features.layoutSupported) {
@@ -126,11 +157,17 @@ object PilotRuntime {
                 }
             }
             val elixir = features.elixirMeter
-            val elixirText = if (features.layoutSupported && elixir.estimatedUnits != null) {
-                "Эликсир: ~" + String.format(Locale.US, "%.1f", elixir.estimatedUnits) +
-                    "/10 • уверенность " + (elixir.confidence * 100).toInt() + "% (предварительно)"
-            } else {
-                "Эликсир: пока не определён • " + elixir.note
+            val ocr = lastElixirReading
+            val elixirText = when {
+                !features.layoutSupported -> "Эликсир: OCR отключён • неподтверждённая раскладка"
+                ocr != null -> "Эликсир: " + ocr.value + "/10 • OCR " +
+                    (ocr.confidence * 100).toInt() + "% уверенности"
+                elixir.estimatedUnits != null -> "Эликсир: ~" +
+                    String.format(Locale.US, "%.1f", elixir.estimatedUnits) +
+                    "/10 • шкала, предварительно; OCR не подтвердил" +
+                    (elixirModelError?.let { " (" + it + ")" } ?: "")
+                else -> "Эликсир: не определён • OCR не подтвердил" +
+                    (elixirModelError?.let { " (" + it + ")" } ?: "") + " • " + elixir.note
             }
             OverlayService.updateDiagnostic(
                 "Захват активен • кадров: " + count + "\n" +
