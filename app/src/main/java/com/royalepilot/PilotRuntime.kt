@@ -213,7 +213,8 @@ object PilotRuntime {
                 "ПОЛЕ\n" + battlefield.note + "\n" +
                 "Синие признаки: " + (battlefield.player.pixelRatio * 100).toInt() + "% • " +
                 "красные признаки: " + (battlefield.enemy.pixelRatio * 100).toInt() + "%\n" +
-                "РЕШЕНИЕ: " + tactical.action + " • " + tactical.reason + "\\n" +\n                "Кадров обработано: " + count
+                "РЕШЕНИЕ: " + tactical.action + " • " + tactical.reason + "\n" +
+                "Кадров обработано: " + count
             )
         }
     }
