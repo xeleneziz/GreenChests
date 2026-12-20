@@ -81,6 +81,30 @@ class CoreSafetyTest {
         assertNull(CardVisualFingerprint.match(query, listOf(exact, exact.copy(cardName = "Duplicate"))))
     }
 
+    @Test fun cardMatcherUsesSpatialAndGradientStructure() {
+        val global = IntArray(12).also { it[2] = 1000 }
+        val spatial = IntArray(16 * 8)
+        val gradient = IntArray(16 * 8)
+        for (cell in 0 until 16) {
+            spatial[cell * 8 + (cell % 6)] = 1000
+            gradient[cell * 8 + ((cell * 3) % 8)] = 1000
+        }
+        val query = CardVisualFingerprint.Fingerprint(0L, global, spatial, gradient)
+        val exact = CardVisualFingerprint.Template("Knight", query)
+        val shiftedSpatial = IntArray(spatial.size)
+        val shiftedGradient = IntArray(gradient.size)
+        for (cell in 0 until 16) {
+            shiftedSpatial[cell * 8 + ((cell + 2) % 8)] = 1000
+            shiftedGradient[cell * 8 + ((cell * 3 + 3) % 8)] = 1000
+        }
+        val distractor = CardVisualFingerprint.Template(
+            "Archers",
+            CardVisualFingerprint.Fingerprint(0L, global, shiftedSpatial, shiftedGradient)
+        )
+        assertTrue(CardVisualFingerprint.match(query, listOf(distractor, exact))?.cardName == "Knight")
+        assertNull(CardVisualFingerprint.match(query, listOf(exact, exact.copy(cardName = "Duplicate"))))
+    }
+
     @Test fun cardMatcherRejectsWeakVisualMatch() {
         val query = CardVisualFingerprint.Fingerprint(0L, IntArray(12))
         val unrelated = CardVisualFingerprint.Template(
