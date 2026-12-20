@@ -188,6 +188,23 @@ object PilotRuntime {
                 else -> "Анализ идёт • часть данных пока не распознана"
             }
 
+            val tactical = TacticalPlanner.decide(
+                TacticalPlanner.Observation(
+                    cards = lastCardPredictions.map { prediction ->
+                        TacticalPlanner.HandCard(
+                            name = prediction.name ?: prediction.candidate.orEmpty(),
+                            elixirCost = null,
+                            confidence = prediction.similarity,
+                            confirmed = prediction.confirmed && prediction.name != null
+                        )
+                    },
+                    elixir = ocr?.value,
+                    elixirConfidence = ocr?.confidence ?: 0f,
+                    threats = emptyList(),
+                    layoutSupported = features.layoutSupported,
+                    frameFresh = true
+                )
+            )
             OverlayService.updateDiagnostic(
                 "ПРОВЕРКА РАСПОЗНАВАНИЯ\n" +
                 "КАРТЫ\n" + cardLines + "\n" +
@@ -196,7 +213,7 @@ object PilotRuntime {
                 "ПОЛЕ\n" + battlefield.note + "\n" +
                 "Синие признаки: " + (battlefield.player.pixelRatio * 100).toInt() + "% • " +
                 "красные признаки: " + (battlefield.enemy.pixelRatio * 100).toInt() + "%\n" +
-                "Кадров обработано: " + count
+                "РЕШЕНИЕ: " + tactical.action + " • " + tactical.reason + "\\n" +\n                "Кадров обработано: " + count
             )
         }
     }
