@@ -12,10 +12,13 @@ object GameScreenAnalyzer {
   val bottom=sample(bitmap,.02f,.84f,.98f,.999f)
   val elixir=sample(bitmap,.20f,.955f,.98f,.995f)
   // Card positions are based on the published 368x652 Clash Royale HUD reference.
+  val tallHud=bitmap.width.toFloat()/bitmap.height.toFloat() in 0.44f..0.46f
   val slots=(0 until 4).map { i ->
-   val l=(87f+i*66f)/368f
-   val r=(87f+i*66f+61f)/368f
-   sample(bitmap,l,546f/652f,r,622f/652f)
+   val l=if(tallHud) 0.224f+i*0.190f else (87f+i*66f)/368f
+   val r=if(tallHud) l+0.176f else (87f+i*66f+61f)/368f
+   val top=if(tallHud) 0.864f else 546f/652f
+   val bottom=if(tallHud) 0.965f else 622f/652f
+   sample(bitmap,l,top,r,bottom)
   }
   val elixirMeter=ElixirMeterAnalyzer.analyze(bitmap)
   val supported=ScreenLayoutValidator.supportsCurrentCalibration(bitmap.width,bitmap.height)
