@@ -57,10 +57,10 @@ object ElixirDigitReader {
         // elixir digits at a different normalized location than the 368x652
         // reference. Keep a separate calibration for that aspect-ratio family.
         val tallHud = bitmap.width.toFloat() / bitmap.height.toFloat() in 0.44f..0.46f
-        val leftRatio = if (tallHud) 0.145f else 100f / 368f
-        val rightRatio = if (tallHud) 0.240f else 132f / 368f
-        val topRatio = if (tallHud) 0.930f else 618f / 652f
-        val bottomRatio = if (tallHud) 0.966f else 646f / 652f
+        val leftRatio = if (tallHud) 0.270f else 100f / 368f
+        val rightRatio = if (tallHud) 0.365f else 132f / 368f
+        val topRatio = if (tallHud) 0.925f else 618f / 652f
+        val bottomRatio = if (tallHud) 0.965f else 646f / 652f
         val left = (bitmap.width * leftRatio).toInt().coerceIn(0, bitmap.width - 1)
         val right = (bitmap.width * rightRatio).toInt().coerceIn(left + 1, bitmap.width)
         val top = (bitmap.height * topRatio).toInt().coerceIn(0, bitmap.height - 1)
