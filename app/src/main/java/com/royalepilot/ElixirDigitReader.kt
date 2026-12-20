@@ -53,24 +53,28 @@ object ElixirDigitReader {
         val env = environment ?: return null
         if (bitmap.width < 100 || bitmap.height < 200 || bitmap.height <= bitmap.width) return null
 
-        // Reference crop: x=100..132, y=618..646 on a 368x652 battle frame.
-        // Preserve the 32x28 crop at the top-left of a black 32x32 canvas.
-        val left = (bitmap.width * (100f / 368f)).toInt().coerceIn(0, bitmap.width - 1)
-        val right = (bitmap.width * (132f / 368f)).toInt().coerceIn(left + 1, bitmap.width)
-        val top = (bitmap.height * (618f / 652f)).toInt().coerceIn(0, bitmap.height - 1)
-        val bottom = (bitmap.height * (646f / 652f)).toInt().coerceIn(top + 1, bitmap.height)
+        // The tall 688x1536 HUD in the supplied device screenshots places the
+        // elixir digits at a different normalized location than the 368x652
+        // reference. Keep a separate calibration for that aspect-ratio family.
+        val tallHud = bitmap.width.toFloat() / bitmap.height.toFloat() in 0.44f..0.46f
+        val leftRatio = if (tallHud) 0.145f else 100f / 368f
+        val rightRatio = if (tallHud) 0.240f else 132f / 368f
+        val topRatio = if (tallHud) 0.930f else 618f / 652f
+        val bottomRatio = if (tallHud) 0.966f else 646f / 652f
+        val left = (bitmap.width * leftRatio).toInt().coerceIn(0, bitmap.width - 1)
+        val right = (bitmap.width * rightRatio).toInt().coerceIn(left + 1, bitmap.width)
+        val top = (bitmap.height * topRatio).toInt().coerceIn(0, bitmap.height - 1)
+        val bottom = (bitmap.height * bottomRatio).toInt().coerceIn(top + 1, bitmap.height)
         val crop = Bitmap.createBitmap(bitmap, left, top, right - left, bottom - top)
+        val scaled = Bitmap.createScaledBitmap(crop, INPUT_SIZE, 28, true)
+        if (scaled !== crop) crop.recycle()
         val pixels = IntArray(INPUT_SIZE * INPUT_SIZE)
         try {
-            val cropPixels = IntArray(crop.width * crop.height)
-            crop.getPixels(cropPixels, 0, crop.width, 0, 0, crop.width, crop.height)
-            for (y in 0 until minOf(INPUT_SIZE, crop.height)) {
-                for (x in 0 until minOf(INPUT_SIZE, crop.width)) {
-                    pixels[y * INPUT_SIZE + x] = cropPixels[y * crop.width + x]
-                }
-            }
+            val cropPixels = IntArray(INPUT_SIZE * 28)
+            scaled.getPixels(cropPixels, 0, INPUT_SIZE, 0, 0, INPUT_SIZE, 28)
+            for (i in cropPixels.indices) pixels[i] = cropPixels[i]
         } finally {
-            crop.recycle()
+            scaled.recycle()
         }
 
         val input = ByteBuffer.allocateDirect(INPUT_SIZE * INPUT_SIZE * 3).order(ByteOrder.nativeOrder())
