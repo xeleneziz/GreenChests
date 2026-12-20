@@ -157,10 +157,11 @@ object CardEmbeddingAnalyzer {
         val buffer = ByteBuffer.allocateDirect(SLOT_COUNT * INPUT_HEIGHT * INPUT_WIDTH * 3)
             .order(ByteOrder.nativeOrder())
         for (slot in 0 until SLOT_COUNT) {
-            val left = (87f + slot * 66f) / 368f
-            val right = (87f + slot * 66f + 61f) / 368f
-            val top = 546f / 652f
-            val bottom = 622f / 652f
+            val tallHud = bitmap.width.toFloat() / bitmap.height.toFloat() in 0.44f..0.46f
+            val left = if (tallHud) 0.224f + slot * 0.190f else (87f + slot * 66f) / 368f
+            val right = if (tallHud) left + 0.176f else (87f + slot * 66f + 61f) / 368f
+            val top = if (tallHud) 0.864f else 546f / 652f
+            val bottom = if (tallHud) 0.965f else 622f / 652f
             val x0 = (bitmap.width * left).roundToInt().coerceIn(0, bitmap.width - 1)
             val y0 = (bitmap.height * top).roundToInt().coerceIn(0, bitmap.height - 1)
             val x1 = (bitmap.width * right).roundToInt().coerceIn(x0 + 1, bitmap.width)
