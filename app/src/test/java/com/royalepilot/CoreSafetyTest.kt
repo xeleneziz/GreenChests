@@ -75,7 +75,7 @@ class CoreSafetyTest {
         val exact = CardVisualFingerprint.Template("Knight", query)
         val other = CardVisualFingerprint.Template(
             "Archers",
-            CardVisualFingerprint.Fingerprint(-1L, histogram)
+            CardVisualFingerprint.Fingerprint(0x123456789abcdef1L, histogram)
         )
         assertTrue(CardVisualFingerprint.match(query, listOf(exact, other))?.cardName == "Knight")
         assertNull(CardVisualFingerprint.match(query, listOf(exact, exact.copy(cardName = "Duplicate"))))
