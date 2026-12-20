@@ -88,6 +88,7 @@ object PilotRuntime {
     fun onFrame(bitmap: Bitmap) {
         val diagnostic = FrameDiagnostics.inspect(bitmap)
         val features = GameScreenAnalyzer.analyze(bitmap)
+        val battlefield = BattlefieldAnalyzer.analyze(bitmap)
         lastFrameResult = diagnostic
         lastGameFeatures = features
         val count = frames.incrementAndGet()
@@ -180,6 +181,9 @@ object PilotRuntime {
                 "КАРТЫ\n" + cardLines + "\n" +
                 "ЭЛИКСИР\n" + elixirLine + "\n" +
                 "СТАТУС\n" + overall + "\n" +
+                "ПОЛЕ\n" + battlefield.note + "\n" +
+                "Синие признаки: " + (battlefield.player.pixelRatio * 100).toInt() + "% • " +
+                "красные признаки: " + (battlefield.enemy.pixelRatio * 100).toInt() + "%\n" +
                 "Кадров обработано: " + count
             )
         }
