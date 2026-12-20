@@ -14,7 +14,8 @@ object PilotRuntime {
         private set
     @Volatile var lastGameFeatures: GameScreenAnalyzer.Result? = null
         private set
-    private val cardSlotDetector = CardSlotChangeDetector()\n    @Volatile private var cardTemplatesStarted = false
+    private val cardSlotDetector = CardSlotChangeDetector()
+    @Volatile private var cardTemplatesStarted = false
 
     fun setCaptureReady(ready: Boolean) {
         captureReady = ready
