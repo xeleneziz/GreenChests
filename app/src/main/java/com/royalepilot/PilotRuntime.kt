@@ -87,12 +87,10 @@ object PilotRuntime {
             }
             val changeText = diagnostic.changedCellsPercent?.let { "${it}% ячеек изменилось" }
                 ?: "ожидание второго кадра"
+            // Public card artwork is not a verified match for in-game HUD crops.
+            // Never report a card name until gameplay screenshots have been calibrated.
             val recognizedCards = if (features.layoutSupported) {
-                val templates = CardTemplateRepository.templates()
-                features.cardFingerprints.mapIndexed { index, fingerprint ->
-                    val match = CardVisualFingerprint.match(fingerprint, templates)
-                    "${index + 1}: ${match?.let { it.cardName + " (" + (it.similarity * 100).toInt() + "%)" } ?: "не определена"}"
-                }.joinToString(" | ")
+                "не распознаются: нужны проверенные игровые эталоны"
             } else "недоступно"
             val elixir = features.elixirMeter
             val elixirText = if (features.layoutSupported && elixir.estimatedUnits != null) {
@@ -107,7 +105,7 @@ object PilotRuntime {
                 "$elixirText\n" +
                 "Профили 4 слотов (только цветовые признаки): $slots\n" +
                 "Изменения слотов: $slotChanges\n" +
-                "Карты: $recognizedCards\n${CardTemplateRepository.status}\nЭликсир пока предварительный"
+                "Карты: $recognizedCards\nЭликсир пока предварительный"
             )
         }
     }

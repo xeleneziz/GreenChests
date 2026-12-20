@@ -5,7 +5,7 @@ import kotlin.math.abs
 
 /**
  * Compact visual descriptor for a card crop. Names are only returned when a
- * verified reference template is available; no card-name database is bundled yet.
+ * validated gameplay reference is available; public card artwork alone is not sufficient.
  */
 object CardVisualFingerprint {
     data class Fingerprint(val differenceHash: Long, val colorHistogram: IntArray)

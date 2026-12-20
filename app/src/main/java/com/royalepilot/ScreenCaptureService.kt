@@ -29,7 +29,7 @@ class ScreenCaptureService:Service(){
   val data=if(Build.VERSION.SDK_INT>=33)intent?.getParcelableExtra("projectionData",Intent::class.java) else @Suppress("DEPRECATION")(intent?.getParcelableExtra("projectionData") as? Intent)
   if(data==null||code==0){stopCapture();OverlayService.updateDiagnostic("Нет разрешения на захват экрана • запусти его и подтверди системный запрос Android");return START_NOT_STICKY}
   try{
-   val manager=getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager;val activeProjection=manager.getMediaProjection(code,data)?:throw IllegalStateException("MediaProjection was not created");projection=activeProjection;CardTemplateRepository.start(this);PilotRuntime.setCaptureReady(true)
+   val manager=getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager;val activeProjection=manager.getMediaProjection(code,data)?:throw IllegalStateException("MediaProjection was not created");projection=activeProjection;PilotRuntime.setCaptureReady(true)
    worker=HandlerThread("RoyaleFrameWorker").also{it.start()};handler=Handler(worker!!.looper);lastFrameAt.set(SystemClock.elapsedRealtime())
    val metrics=DisplayMetrics();@Suppress("DEPRECATION")(getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
    val w=metrics.widthPixels;val h=metrics.heightPixels;reader=ImageReader.newInstance(w,h,PixelFormat.RGBA_8888,2)
