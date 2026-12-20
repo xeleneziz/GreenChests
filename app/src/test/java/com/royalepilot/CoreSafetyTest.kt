@@ -118,6 +118,6 @@ class CoreSafetyTest {
     @Test fun cosineSimilarityNormalizesReferenceVectors() {
         val unit = floatArrayOf(1f, 0f, 0f)
         val sameDirectionDifferentMagnitude = floatArrayOf(5f, 0f, 0f)
-        assertEquals(5f, CardEmbeddingAnalyzer.cosine(unit, sameDirectionDifferentMagnitude), 0.0001f)
+        assertEquals(1f, CardEmbeddingAnalyzer.cosine(unit, sameDirectionDifferentMagnitude), 0.0001f)
     }
 }
