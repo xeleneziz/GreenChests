@@ -60,7 +60,7 @@ object PilotRuntime {
     fun isAfkRequested() = afkRequested.get()
 
     fun onFrame(bitmap: Bitmap) {
-        if (!cardTemplatesStarted) {\n            cardTemplatesStarted = true\n            CardTemplateRepository.start(AppContextHolder.context)\n        }\n        val diagnostic = FrameDiagnostics.inspect(bitmap)
+        val diagnostic = FrameDiagnostics.inspect(bitmap)
         val features = GameScreenAnalyzer.analyze(bitmap)
         lastFrameResult = diagnostic
         lastGameFeatures = features
