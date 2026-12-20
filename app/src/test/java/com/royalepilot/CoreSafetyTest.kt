@@ -1,6 +1,7 @@
 package com.royalepilot
 
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -61,5 +62,31 @@ class CoreSafetyTest {
         detector.update(slots(100), 1)
         detector.reset()
         assertTrue(detector.update(slots(150), 2).messages.all { it == "сбор образца" })
+    }
+
+    @Test fun cardMatcherRejectsMissingTemplates() {
+        val query = CardVisualFingerprint.Fingerprint(0L, IntArray(12))
+        assertNull(CardVisualFingerprint.match(query, emptyList()))
+    }
+
+    @Test fun cardMatcherAcceptsOnlyStrongUnambiguousMatch() {
+        val histogram = IntArray(12).also { it[1] = 1000 }
+        val query = CardVisualFingerprint.Fingerprint(0x123456789abcdef0L, histogram)
+        val exact = CardVisualFingerprint.Template("Knight", query)
+        val other = CardVisualFingerprint.Template(
+            "Archers",
+            CardVisualFingerprint.Fingerprint(0x123456789abcdef1L, histogram)
+        )
+        assertTrue(CardVisualFingerprint.match(query, listOf(exact, other))?.cardName == "Knight")
+        assertNull(CardVisualFingerprint.match(query, listOf(exact, exact.copy(cardName = "Duplicate"))))
+    }
+
+    @Test fun cardMatcherRejectsWeakVisualMatch() {
+        val query = CardVisualFingerprint.Fingerprint(0L, IntArray(12))
+        val unrelated = CardVisualFingerprint.Template(
+            "Unrelated",
+            CardVisualFingerprint.Fingerprint(-1L, IntArray(12) { 1000 })
+        )
+        assertNull(CardVisualFingerprint.match(query, listOf(unrelated)))
     }
 }
