@@ -29,13 +29,13 @@ class ScreenCaptureService:Service(){
   val data=if(Build.VERSION.SDK_INT>=33)intent?.getParcelableExtra("projectionData",Intent::class.java) else @Suppress("DEPRECATION")(intent?.getParcelableExtra("projectionData") as? Intent)
   if(data==null||code==0){stopCapture();OverlayService.updateDiagnostic("Нет разрешения на захват экрана • запусти его и подтверди системный запрос Android");return START_NOT_STICKY}
   try{
-   val manager=getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager;val activeProjection=manager.getMediaProjection(code,data)?:throw IllegalStateException("MediaProjection was not created");projection=activeProjection;PilotRuntime.setCaptureReady(true)
+   val manager=getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager;val activeProjection=manager.getMediaProjection(code,data)?:throw IllegalStateException("MediaProjection was not created");projection=activeProjection;PilotRuntime.setCaptureReady(true);PilotRuntime.initializeCardRecognition(this)
    worker=HandlerThread("RoyaleFrameWorker").also{it.start()};handler=Handler(worker!!.looper);lastFrameAt.set(SystemClock.elapsedRealtime())
    val metrics=DisplayMetrics();@Suppress("DEPRECATION")(getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
    val w=metrics.widthPixels;val h=metrics.heightPixels;reader=ImageReader.newInstance(w,h,PixelFormat.RGBA_8888,2)
    projection?.registerCallback(object:MediaProjection.Callback(){override fun onStop(){stopCapture()}},handler)
    reader?.setOnImageAvailableListener({source->val image=source.acquireLatestImage()?:return@setOnImageAvailableListener;try{processFrame(image)}finally{image.close()}},handler)
-   display=projection?.createVirtualDisplay("RoyalePilotCapture",w,h,metrics.densityDpi,android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader?.surface,null,handler) 
+   display=projection?.createVirtualDisplay("RoyalePilotCapture",w,h,metrics.densityDpi,android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader?.surface,null,handler)
     if(display==null)throw IllegalStateException("VirtualDisplay was not created")
     handler?.postDelayed(watchdog,3000L)
   }catch(_:Exception){stopCapture();OverlayService.updateDiagnostic("Не удалось запустить захват экрана • проверь системное разрешение и повтори запуск")}

@@ -1,31 +1,26 @@
 package com.royalepilot
+
 import android.graphics.Bitmap
 import kotlin.math.max
 import kotlin.math.sqrt
 
 object GameScreenAnalyzer {
  data class RegionStats(val meanRed:Int,val meanGreen:Int,val meanBlue:Int,val brightness:Int,val purpleRatio:Float,val saturation:Int,val contrast:Int,val edgeRatio:Float,val samples:Int)
- data class Result(val width:Int,val height:Int,val arena:RegionStats,val bottomUi:RegionStats,val elixirBarCandidate:RegionStats,val cardSlotFeatures:List<RegionStats>,val cardFingerprints:List<CardVisualFingerprint.Fingerprint>,val elixirMeter:ElixirMeterAnalyzer.Result,val sampledPixels:Int,val layoutSupported:Boolean,val note:String)
+ data class Result(val width:Int,val height:Int,val arena:RegionStats,val bottomUi:RegionStats,val elixirBarCandidate:RegionStats,val cardSlotFeatures:List<RegionStats>,val elixirMeter:ElixirMeterAnalyzer.Result,val sampledPixels:Int,val layoutSupported:Boolean,val note:String)
  fun analyze(bitmap:Bitmap):Result {
-  // Координаты откалиброваны по присланному портретному скриншоту 688x1536.
-  // Используются нормализованные доли, поэтому масштаб изображения не важен.
   val arena=sample(bitmap,.06f,.12f,.94f,.78f)
   val bottom=sample(bitmap,.02f,.84f,.98f,.999f)
-  // Нижняя шкала эликсира; число слева от шкалы попадает в область выборки частично.
   val elixir=sample(bitmap,.20f,.955f,.98f,.995f)
-  // Четыре слота карт: слева направо. Зона исключает большую часть шкалы эликсира.
+  // Card positions are based on the published 368x652 Clash Royale HUD reference.
   val slots=(0 until 4).map { i ->
-   val l=.225f+i*.195f
-   sample(bitmap,l,.865f,(l+.17f).coerceAtMost(.995f),.952f)
-  }
-  val fingerprints=(0 until 4).map { i ->
-   val l=.225f+i*.195f
-   CardVisualFingerprint.create(bitmap,l,.865f,(l+.17f).coerceAtMost(.995f),.952f)
+   val l=(87f+i*66f)/368f
+   val r=(87f+i*66f+61f)/368f
+   sample(bitmap,l,546f/652f,r,622f/652f)
   }
   val elixirMeter=ElixirMeterAnalyzer.analyze(bitmap)
   val supported=ScreenLayoutValidator.supportsCurrentCalibration(bitmap.width,bitmap.height)
-  val note=if(supported) "Соотношение сторон подходит для предварительной портретной оценки; названия карт и точный эликсир не распознаны" else "Формат экрана не соответствует портретной калибровке; координаты игровых зон ненадёжны"
-  return Result(bitmap.width,bitmap.height,arena,bottom,elixir,slots,fingerprints,elixirMeter,arena.samples+bottom.samples+elixir.samples+slots.sumOf{it.samples},supported,note)
+  val note=if(supported) "Портретная раскладка подходит для предварительного анализа; координаты карт требуют проверки на устройстве" else "Формат экрана не соответствует портретной калибровке; игровые зоны ненадёжны"
+  return Result(bitmap.width,bitmap.height,arena,bottom,elixir,slots,elixirMeter,arena.samples+bottom.samples+elixir.samples+slots.sumOf{it.samples},supported,note)
  }
  private fun sample(b:Bitmap,l:Float,t:Float,r:Float,bt:Float):RegionStats {
   val x0=(b.width*l).toInt().coerceIn(0,b.width-1); val y0=(b.height*t).toInt().coerceIn(0,b.height-1)

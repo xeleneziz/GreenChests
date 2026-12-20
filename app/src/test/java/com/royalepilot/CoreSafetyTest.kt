@@ -1,5 +1,6 @@
 package com.royalepilot
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -112,5 +113,11 @@ class CoreSafetyTest {
             CardVisualFingerprint.Fingerprint(-1L, IntArray(12) { 1000 })
         )
         assertNull(CardVisualFingerprint.match(query, listOf(unrelated)))
+    }
+
+    @Test fun cosineSimilarityNormalizesReferenceVectors() {
+        val unit = floatArrayOf(1f, 0f, 0f)
+        val sameDirectionDifferentMagnitude = floatArrayOf(5f, 0f, 0f)
+        assertEquals(5f, CardEmbeddingAnalyzer.cosine(unit, sameDirectionDifferentMagnitude), 0.0001f)
     }
 }

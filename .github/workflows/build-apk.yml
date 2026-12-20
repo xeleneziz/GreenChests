@@ -21,6 +21,21 @@ jobs:
           accept-android-sdk-licenses: true
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Download and verify card recognition model
+        run: |
+          mkdir -p app/src/main/assets/models
+          base="https://huggingface.co/PBatch23888/clashroyale/resolve/7145acba68c7466bad9bcd16edf4a6f2a22eba4f"
+          curl -fL --retry 3 --retry-all-errors "$base/card_embedder.onnx" -o app/src/main/assets/models/card_embedder.onnx
+          curl -fL --retry 3 --retry-all-errors "$base/card_embeddings.npz" -o app/src/main/assets/models/card_embeddings.npz
+          echo "54e92ad95c049ac807c8739e0d794aa370b4f34ec713188ee17e185c6b8bb9e4  app/src/main/assets/models/card_embedder.onnx" | sha256sum -c -
+          echo "76e024955f247d96bc788cbe7541b898715b6e55d631e48f4f70d7b887088cfc  app/src/main/assets/models/card_embeddings.npz" | sha256sum -c -
+          cat > app/src/main/assets/models/NOTICE.txt <<'EOF'
+          Card recognition model and reference embeddings:
+          https://huggingface.co/PBatch23888/clashroyale
+          Revision: 7145acba68c7466bad9bcd16edf4a6f2a22eba4f
+          License: MIT (see the model repository and upstream ClashRoyaleBuildABot LICENSE.md).
+          Model files are SHA-256 verified during the APK build.
+          EOF
       - name: Prepare isolated Royale Pilot project
         run: |
           mkdir -p "$RUNNER_TEMP/royale-pilot"
