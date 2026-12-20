@@ -24,7 +24,7 @@ class ScreenCaptureService:Service(){
  private var worker:HandlerThread?=null;private var handler:Handler?=null;private val processing=AtomicBoolean(false);private val stopping=AtomicBoolean(false);private val frameGate=CaptureFrameGate(125L);private val lastFrameAt=AtomicLong(0L);private val watchdog=object:Runnable{override fun run(){if(stopping.get()||projection==null)return;val last=lastFrameAt.get();if(last>0L&&SystemClock.elapsedRealtime()-last>8000L){stopCapture();OverlayService.updateDiagnostic("Поток кадров остановился • запусти захват экрана заново");return};handler?.postDelayed(this,3000L)}}
  override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
   if(intent?.action==ACTION_STOP){stopCapture();return START_NOT_STICKY};if(projection!=null)return START_STICKY
-  createChannel();startForeground(10,notification())
+  createChannel();startForeground(10,notification());CardTemplateRepository.start(this)
   val code=intent?.getIntExtra("resultCode",0)?:0
   val data=if(Build.VERSION.SDK_INT>=33)intent?.getParcelableExtra("projectionData",Intent::class.java) else @Suppress("DEPRECATION")(intent?.getParcelableExtra("projectionData") as? Intent)
   if(data==null||code==0){stopCapture();OverlayService.updateDiagnostic("Нет разрешения на захват экрана • запусти его и подтверди системный запрос Android");return START_NOT_STICKY}
