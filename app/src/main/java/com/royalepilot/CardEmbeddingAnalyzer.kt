@@ -117,7 +117,9 @@ object CardEmbeddingAnalyzer {
             val second = ranked.getOrNull(1)?.second ?: -1f
             val margin = best.second - second
             val isBlank = best.first.name.equals("blank", ignoreCase = true)
-            val confirmed = isBlank || (best.second >= MIN_SIMILARITY && margin >= MIN_MARGIN)
+            // Blank is a classification too: never mark a slot empty solely
+            // because "blank" happened to rank first among weak matches.
+            val confirmed = isConfidentMatch(best.second, margin)
             Prediction(
                 slot = index,
                 name = if (confirmed && !isBlank) displayName(best.first.name) else null,
@@ -141,6 +143,10 @@ object CardEmbeddingAnalyzer {
             } else prediction
         }
     }
+
+    internal fun isConfidentMatch(similarity: Float, margin: Float): Boolean =
+        similarity.isFinite() && margin.isFinite() &&
+            similarity >= MIN_SIMILARITY && margin >= MIN_MARGIN
 
     internal fun cosine(a: FloatArray, b: FloatArray): Float {
         if (a.size != b.size || a.isEmpty()) return -1f
