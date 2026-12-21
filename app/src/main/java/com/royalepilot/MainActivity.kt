@@ -41,7 +41,7 @@ class MainActivity : Activity() {
         ))
 
         root.addView(TextView(this).apply {
-            text = "ROYale PILOT"
+            text = "ROYALE PILOT"
             textSize = 23f
             gravity = Gravity.CENTER
             setTextColor(0xFFFFFFFF.toInt())
