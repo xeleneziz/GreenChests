@@ -56,7 +56,7 @@ class OverlayService : Service() {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Color.WHITE)
-                setStroke(dp(2), Color.rgb(45, 115, 210))
+                setStroke(dp(2), Color.rgb(205, 48, 48))
             }
             elevation = dp(8).toFloat()
             contentDescription = "Открыть или закрыть меню Royale Pilot"
