@@ -144,8 +144,17 @@ class OverlayService : Service() {
                         try {
                             menu?.takeIf { it.isAttachedToWindow }?.let {
                                 val mp = it.layoutParams as WindowManager.LayoutParams
-                                mp.x = bubbleParams.x + dp(72)
-                                mp.y = bubbleParams.y
+                                val gap = dp(8)
+                                val rightX = bubbleParams.x + dp(72)
+                                mp.x = if (rightX + mp.width <= resources.displayMetrics.widthPixels - gap) {
+                                    rightX
+                                } else {
+                                    (bubbleParams.x - mp.width - gap).coerceAtLeast(gap)
+                                }
+                                mp.y = bubbleParams.y.coerceIn(
+                                    gap,
+                                    (resources.displayMetrics.heightPixels - mp.height - gap).coerceAtLeast(gap)
+                                )
                                 wm?.updateViewLayout(it, mp)
                             }
                         } catch (_: Exception) {}
