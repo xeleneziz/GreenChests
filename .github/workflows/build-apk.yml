@@ -3,6 +3,11 @@ on:
   push:
     branches: [ royalepilot-build ]
   workflow_dispatch:
+
+concurrency:
+  group: royale-pilot-android-build
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
