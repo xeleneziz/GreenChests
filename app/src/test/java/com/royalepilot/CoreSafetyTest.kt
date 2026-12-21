@@ -7,6 +7,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CoreSafetyTest {
+    @Test fun modelInstallerHashesFileContentsDeterministically() {
+        val file = java.io.File.createTempFile("royale-model-hash", ".bin")
+        try {
+            file.writeText("abc")
+            assertEquals(
+                "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                ModelAssetInstaller.sha256(file)
+            )
+        } finally {
+            file.delete()
+        }
+    }
+
     private fun stats(r: Int, g: Int, b: Int, contrast: Int = 10) =
         GameScreenAnalyzer.RegionStats(r, g, b, 100, 0f, 20, contrast, 0f, 100)
 
