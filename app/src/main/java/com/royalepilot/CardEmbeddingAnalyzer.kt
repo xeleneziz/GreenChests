@@ -7,7 +7,6 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import java.io.ByteArrayInputStream
-import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.zip.ZipInputStream
@@ -57,12 +56,13 @@ object CardEmbeddingAnalyzer {
     fun initialize(context: Context) {
         if (isReady) return
         val app = context.applicationContext
-        val modelFile = File(app.cacheDir, "royale_card_embedder.onnx")
-        if (!modelFile.isFile || modelFile.length() < 100_000L) {
-            app.assets.open("models/card_embedder.onnx").use { input ->
-                modelFile.outputStream().use { output -> input.copyTo(output) }
-            }
-        }
+        val modelFile = ModelAssetInstaller.ensure(
+            app,
+            "models/card_embedder.onnx",
+            "royale_card_embedder.onnx",
+            "54e92ad95c049ac807c8739e0d794aa370b4f34ec713188ee17e185c6b8bb9e4",
+            100_000L
+        )
         val loadedReferences = readReferences(app.assets.open("models/card_embeddings.npz"))
         require(loadedReferences.isNotEmpty()) { "Card reference embeddings are empty" }
 
