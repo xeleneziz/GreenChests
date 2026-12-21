@@ -67,7 +67,7 @@ object CardEmbeddingAnalyzer {
             app,
             "models/card_embeddings.npz",
             "royale_card_embeddings.npz",
-            "76e024955f247d96bc788cbe7541b898715b6e55d63148f4f70d7b887088cfc",
+            "76e024955f247d96bc788cbe7541b898715b6e55d631e48f4f70d7b887088cfc",
             1_000L
         )
         val loadedReferences = readReferences(referenceFile.inputStream())
