@@ -147,6 +147,13 @@ class CoreSafetyTest {
         assertNull(ElixirDigitReader.decodeSteps(steps))
     }
 
+    @Test fun cardMatchRequiresStrongSimilarityAndMargin() {
+        assertTrue(CardEmbeddingAnalyzer.isConfidentMatch(0.80f, 0.20f))
+        assertFalse(CardEmbeddingAnalyzer.isConfidentMatch(0.30f, 0.20f))
+        assertFalse(CardEmbeddingAnalyzer.isConfidentMatch(0.80f, 0.02f))
+        assertFalse(CardEmbeddingAnalyzer.isConfidentMatch(Float.NaN, 0.20f))
+    }
+
     @Test fun cosineSimilarityNormalizesReferenceVectors() {
         val unit = floatArrayOf(1f, 0f, 0f)
         val sameDirectionDifferentMagnitude = floatArrayOf(5f, 0f, 0f)
