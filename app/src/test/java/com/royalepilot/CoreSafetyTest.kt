@@ -53,9 +53,11 @@ class CoreSafetyTest {
         assertFalse(ScreenLayoutValidator.supportsCurrentCalibration(0, 1536))
         assertFalse(ScreenLayoutValidator.supportsCurrentCalibration(1000, 1000))
         assertTrue(ScreenLayoutValidator.supportsCurrentCalibration(440, 1000))
-        assertTrue(ScreenLayoutValidator.supportsCurrentCalibration(800, 1000))
+        assertTrue(ScreenLayoutValidator.supportsCurrentCalibration(564, 1000))
+        assertFalse(ScreenLayoutValidator.supportsCurrentCalibration(500, 1000))
+        assertFalse(ScreenLayoutValidator.supportsCurrentCalibration(800, 1000))
         assertFalse(ScreenLayoutValidator.supportsCurrentCalibration(439, 1000))
-        assertFalse(ScreenLayoutValidator.supportsCurrentCalibration(801, 1000))
+        assertFalse(ScreenLayoutValidator.supportsCurrentCalibration(581, 1000))
     }
 
     @Test fun detectorResetRequiresNewBaseline() {
