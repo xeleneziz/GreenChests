@@ -96,6 +96,11 @@ object ElixirDigitReader {
         val steps = output.firstOrNull() ?: return null
         if (steps.size != 8 || steps.any { it.size != 11 }) return null
 
+        return decodeSteps(steps)
+    }
+
+    internal fun decodeSteps(steps: Array<FloatArray>): Reading? {
+        if (steps.size != 8 || steps.any { it.size != 11 || it.any { p -> !p.isFinite() } }) return null
         val decoded = StringBuilder()
         var confidenceSum = 0f
         var emitted = 0
@@ -121,5 +126,6 @@ object ElixirDigitReader {
         val confidence = confidenceSum / emitted
         if (value !in 0..10 || confidence < MIN_CONFIDENCE) return null
         return Reading(value, confidence)
+
     }
 }
