@@ -40,7 +40,7 @@ class ScreenCaptureService:Service(){
    display=projection?.createVirtualDisplay("RoyalePilotCapture",w,h,metrics.densityDpi,android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader?.surface,null,handler)
     if(display==null)throw IllegalStateException("VirtualDisplay was not created")
     handler?.postDelayed(watchdog,3000L)
-  }catch(_:Exception){stopCapture();OverlayService.updateDiagnostic("Не удалось запустить захват экрана • проверь системное разрешение и повтори запуск")}
+  }catch(error:Exception){stopCapture();OverlayService.updateDiagnostic("Не удалось запустить захват экрана • "+error.javaClass.simpleName)}
   return START_NOT_STICKY
  }
  private fun processFrame(image:Image){
@@ -67,8 +67,8 @@ class ScreenCaptureService:Service(){
    PilotRuntime.onFrame(frameBitmap)
    frameBitmap.recycle()
    frame=null
-  }catch(_:Exception){
-   OverlayService.updateDiagnostic("Ошибка обработки кадра • повторная попытка на следующем кадре")
+  }catch(error:Exception){
+   OverlayService.updateDiagnostic("Ошибка обработки кадра • "+error.javaClass.simpleName+" • повторная попытка")
   }finally{
    try{frame?.recycle()}catch(_:Exception){}
    try{padded?.recycle()}catch(_:Exception){}
