@@ -231,11 +231,12 @@ object CardEmbeddingAnalyzer {
         require(vectors.descriptor.endsWith("f4")) { "Expected float32 card vectors" }
         val data = ByteBuffer.wrap(vectors.bytes).order(ByteOrder.LITTLE_ENDIAN)
         val offset = vectors.dataOffset
-        return names.mapIndexed { row, name ->
+        return names.mapIndexedNotNull { row, name ->
             val vector = FloatArray(EMBEDDING_SIZE) { column ->
                 data.getFloat(offset + (row * EMBEDDING_SIZE + column) * 4)
             }
-            Reference(name, normalize(vector))
+            val normalized = normalize(vector)
+            if (normalized.all { it == 0f }) null else Reference(name, normalized)
         }
     }
 
