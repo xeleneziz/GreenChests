@@ -2,6 +2,7 @@ package com.royalepilot
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.SystemClock
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -9,6 +10,7 @@ import java.util.concurrent.atomic.AtomicLong
 object PilotRuntime {
     private val afkRequested = AtomicBoolean(false)
     private val frames = AtomicLong(0)
+    private val lastFrameAt = AtomicLong(0L)
 
     @Volatile var captureReady = false
         private set
@@ -44,6 +46,7 @@ object PilotRuntime {
         if (!ready) {
             stopAfk()
             frames.set(0)
+            lastFrameAt.set(0L)
             lastFrameResult = null
             lastGameFeatures = null
             lastBattlefield = null
@@ -97,6 +100,7 @@ object PilotRuntime {
     fun isAfkRequested() = afkRequested.get()
 
     fun onFrame(bitmap: Bitmap) {
+        lastFrameAt.set(SystemClock.elapsedRealtime())
         val diagnostic = FrameDiagnostics.inspect(bitmap)
         val features = GameScreenAnalyzer.analyze(bitmap)
         val battlefield = BattlefieldAnalyzer.analyze(bitmap)
@@ -202,7 +206,8 @@ object PilotRuntime {
                     elixirConfidence = ocr?.confidence ?: 0f,
                     threats = emptyList(),
                     layoutSupported = features.layoutSupported,
-                    frameFresh = true
+                    frameFresh = lastFrameAt.get() > 0L &&
+                        SystemClock.elapsedRealtime() - lastFrameAt.get() <= 1_500L
                 )
             )
             OverlayService.updateDiagnostic(
