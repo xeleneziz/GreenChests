@@ -145,12 +145,17 @@ object CardEmbeddingAnalyzer {
         var normA = 0f
         var normB = 0f
         for (i in a.indices) {
-            dot += a[i] * b[i]
-            normA += a[i] * a[i]
-            normB += b[i] * b[i]
+            val av = a[i]
+            val bv = b[i]
+            if (!av.isFinite() || !bv.isFinite()) return -1f
+            dot += av * bv
+            normA += av * av
+            normB += bv * bv
         }
-        if (normA <= 1e-12f || normB <= 1e-12f) return -1f
-        return (dot / (sqrt(normA) * sqrt(normB))).coerceIn(-1f, 1f)
+        if (!dot.isFinite() || !normA.isFinite() || !normB.isFinite() ||
+            normA <= 1e-12f || normB <= 1e-12f) return -1f
+        val similarity = dot / (sqrt(normA) * sqrt(normB))
+        return if (similarity.isFinite()) similarity.coerceIn(-1f, 1f) else -1f
     }
 
     private fun makeInput(bitmap: Bitmap): ByteBuffer {
