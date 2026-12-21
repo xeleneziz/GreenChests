@@ -134,6 +134,9 @@ class CoreSafetyTest {
         val invalid = Array(8) { FloatArray(11).also { it[0] = 0.95f } }
         invalid[0][2] = Float.NaN
         assertNull(ElixirDigitReader.decodeSteps(invalid))
+        val outOfRange = Array(8) { FloatArray(11).also { it[0] = 0.95f } }
+        outOfRange[2] = FloatArray(11).also { it[5] = 1.5f }
+        assertNull(ElixirDigitReader.decodeSteps(outOfRange))
     }
 
     @Test fun elixirCtcDecoderRejectsValuesAboveTen() {
