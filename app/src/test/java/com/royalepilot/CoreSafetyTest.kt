@@ -25,6 +25,33 @@ class CoreSafetyTest {
 
     private fun slots(value: Int) = List(4) { stats(value, value, value) }
 
+    @Test fun arenaTapGateRequiresSupportedLayoutAndVisibleArena() {
+        assertFalse(SafeActionGate.allowsArenaTap(.5f, .5f, 400, 800, false, true))
+        assertFalse(SafeActionGate.allowsArenaTap(.5f, .5f, 400, 800, true, false))
+        assertFalse(SafeActionGate.allowsArenaTap(.5f, .5f, 800, 400, true, true))
+        assertFalse(SafeActionGate.allowsArenaTap(.02f, .5f, 400, 800, true, true))
+        assertFalse(SafeActionGate.allowsArenaTap(.5f, .90f, 400, 800, true, true))
+        assertFalse(SafeActionGate.allowsArenaTap(Float.NaN, .5f, 400, 800, true, true))
+        assertTrue(SafeActionGate.allowsArenaTap(.5f, .5f, 400, 800, true, true))
+    }
+
+    @Test fun tacticalPlannerNeverPlaysWithoutValidatedStrategy() {
+        val cards = listOf(
+            TacticalPlanner.HandCard("Knight", 3, .99f, true),
+            TacticalPlanner.HandCard("Archers", 3, .99f, true),
+            TacticalPlanner.HandCard("Fireball", 4, .99f, true),
+            TacticalPlanner.HandCard("Giant", 5, .99f, true)
+        )
+        val threats = listOf(TacticalPlanner.Threat("unit", .5f, .5f, .99f, true))
+        val decision = TacticalPlanner.decide(
+            TacticalPlanner.Observation(cards, 10, .99f, threats, true, true)
+        )
+        assertEquals(TacticalPlanner.Action.WAIT, decision.action)
+        assertNull(decision.cardName)
+        assertNull(decision.x)
+        assertNull(decision.y)
+    }
+
     @Test fun tapCoordinatesRejectInvalidDimensionsAndNonFiniteValues() {
         assertFalse(NormalizedTapValidator.isValid(.5f, .5f, 0, 100))
         assertFalse(NormalizedTapValidator.isValid(.5f, .5f, 100, -1))
