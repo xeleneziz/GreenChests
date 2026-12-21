@@ -6,7 +6,6 @@ import ai.onnxruntime.OnnxJavaType
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
-import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -29,12 +28,13 @@ object ElixirDigitReader {
     fun initialize(context: Context) {
         if (isReady) return
         val app = context.applicationContext
-        val modelFile = File(app.cacheDir, "royale_elixir_digits.onnx")
-        if (!modelFile.isFile || modelFile.length() < 50_000L) {
-            app.assets.open("models/elixir_digits.onnx").use { input ->
-                modelFile.outputStream().use { output -> input.copyTo(output) }
-            }
-        }
+        val modelFile = ModelAssetInstaller.ensure(
+            app,
+            "models/elixir_digits.onnx",
+            "royale_elixir_digits.onnx",
+            "39b8ef9a1f0bd1ba1e2c8b4410990928c4e9bfcd85773ee6df1cc746b45b8f92",
+            50_000L
+        )
         val env = OrtEnvironment.getEnvironment()
         val options = OrtSession.SessionOptions()
         options.setIntraOpNumThreads(1)
