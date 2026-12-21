@@ -117,6 +117,32 @@ class CoreSafetyTest {
         assertNull(CardVisualFingerprint.match(query, listOf(unrelated)))
     }
 
+    @Test fun elixirCtcDecoderAcceptsHighConfidenceSingleDigit() {
+        val steps = Array(8) { FloatArray(11).also { it[0] = 0.95f } }
+        steps[3] = FloatArray(11).also { it[8] = 0.97f }
+        val result = ElixirDigitReader.decodeSteps(steps)
+        assertEquals(7, result?.value)
+        assertEquals(0.97f, result?.confidence ?: 0f, 0.0001f)
+    }
+
+    @Test fun elixirCtcDecoderRejectsBlankLowConfidenceAndInvalidValues() {
+        val blank = Array(8) { FloatArray(11).also { it[0] = 0.99f } }
+        assertNull(ElixirDigitReader.decodeSteps(blank))
+        val low = Array(8) { FloatArray(11).also { it[0] = 0.95f } }
+        low[2] = FloatArray(11).also { it[4] = 0.65f }
+        assertNull(ElixirDigitReader.decodeSteps(low))
+        val invalid = Array(8) { FloatArray(11).also { it[0] = 0.95f } }
+        invalid[0][2] = Float.NaN
+        assertNull(ElixirDigitReader.decodeSteps(invalid))
+    }
+
+    @Test fun elixirCtcDecoderRejectsValuesAboveTen() {
+        val steps = Array(8) { FloatArray(11).also { it[0] = 0.95f } }
+        steps[1] = FloatArray(11).also { it[2] = 0.96f }
+        steps[3] = FloatArray(11).also { it[1] = 0.96f }
+        assertNull(ElixirDigitReader.decodeSteps(steps))
+    }
+
     @Test fun cosineSimilarityNormalizesReferenceVectors() {
         val unit = floatArrayOf(1f, 0f, 0f)
         val sameDirectionDifferentMagnitude = floatArrayOf(5f, 0f, 0f)
