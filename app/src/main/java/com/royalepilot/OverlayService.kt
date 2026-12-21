@@ -96,6 +96,7 @@ class OverlayService : Service() {
             }
         }
         panel.addView(afkButton)
+        panel.addView(makeButton("ЗАКРЫТЬ МЕНЮ") { toggleMenu() })
         menu = ScrollView(this).apply {
             isFillViewport = true
             addView(panel)
@@ -234,6 +235,8 @@ class OverlayService : Service() {
             text = label
             textSize = 12f
             minHeight = (38 * resources.displayMetrics.density).toInt()
+            setTextColor(Color.WHITE)
+            backgroundTintList = ColorStateList.valueOf(Color.rgb(175, 35, 42))
             setOnClickListener { action() }
         }
 
