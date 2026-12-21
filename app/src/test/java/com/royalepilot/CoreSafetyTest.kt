@@ -139,7 +139,8 @@ class CoreSafetyTest {
     @Test fun elixirCtcDecoderRejectsValuesAboveTen() {
         val steps = Array(8) { FloatArray(11).also { it[0] = 0.95f } }
         steps[1] = FloatArray(11).also { it[2] = 0.96f }
-        steps[3] = FloatArray(11).also { it[1] = 0.96f }
+        steps[2] = FloatArray(11).also { it[0] = 0.97f }
+        steps[3] = FloatArray(11).also { it[2] = 0.96f }
         assertNull(ElixirDigitReader.decodeSteps(steps))
     }
 
