@@ -108,6 +108,9 @@ object CardEmbeddingAnalyzer {
 
         val predictions = embeddings.mapIndexed { index, vector ->
             val normalized = normalize(vector)
+            if (normalized.all { it == 0f } || normalized.any { !it.isFinite() }) {
+                return@mapIndexed Prediction(index, null, null, -1f, 0f, false)
+            }
             val ranked = references.map { ref -> ref to cosine(normalized, ref.vector) }
                 .sortedByDescending { it.second }
             val best = ranked.first()
@@ -191,10 +194,15 @@ object CardEmbeddingAnalyzer {
     }
 
     private fun normalize(values: FloatArray): FloatArray {
+        if (values.isEmpty() || values.any { !it.isFinite() }) return FloatArray(values.size)
         var normSquared = 0f
         for (value in values) normSquared += value * value
         val norm = sqrt(normSquared)
-        return if (norm <= 1e-8f) FloatArray(values.size) else FloatArray(values.size) { values[it] / norm }
+        return if (!norm.isFinite() || norm <= 1e-8f) {
+            FloatArray(values.size)
+        } else {
+            FloatArray(values.size) { values[it] / norm }
+        }
     }
 
     private fun displayName(raw: String): String =
