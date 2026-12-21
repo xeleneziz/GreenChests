@@ -63,7 +63,14 @@ object CardEmbeddingAnalyzer {
             "54e92ad95c049ac807c8739e0d794aa370b4f34ec713188ee17e185c6b8bb9e4",
             100_000L
         )
-        val loadedReferences = readReferences(app.assets.open("models/card_embeddings.npz"))
+        val referenceFile = ModelAssetInstaller.ensure(
+            app,
+            "models/card_embeddings.npz",
+            "royale_card_embeddings.npz",
+            "76e024955f247d96bc788cbe7541b898715b6e55d63148f4f70d7b887088cfc",
+            1_000L
+        )
+        val loadedReferences = readReferences(referenceFile.inputStream())
         require(loadedReferences.isNotEmpty()) { "Card reference embeddings are empty" }
 
         val env = OrtEnvironment.getEnvironment()
