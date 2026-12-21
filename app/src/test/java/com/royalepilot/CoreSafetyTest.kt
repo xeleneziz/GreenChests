@@ -148,4 +148,11 @@ class CoreSafetyTest {
         val sameDirectionDifferentMagnitude = floatArrayOf(5f, 0f, 0f)
         assertEquals(1f, CardEmbeddingAnalyzer.cosine(unit, sameDirectionDifferentMagnitude), 0.0001f)
     }
+
+    @Test fun cosineSimilarityRejectsNonFiniteAndEmptyVectors() {
+        assertEquals(-1f, CardEmbeddingAnalyzer.cosine(floatArrayOf(Float.NaN), floatArrayOf(1f)))
+        assertEquals(-1f, CardEmbeddingAnalyzer.cosine(floatArrayOf(1f), floatArrayOf(Float.POSITIVE_INFINITY)))
+        assertEquals(-1f, CardEmbeddingAnalyzer.cosine(floatArrayOf(0f), floatArrayOf(1f)))
+        assertEquals(-1f, CardEmbeddingAnalyzer.cosine(floatArrayOf(1f), floatArrayOf(1f, 0f)))
+    }
 }
