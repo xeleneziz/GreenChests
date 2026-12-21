@@ -183,12 +183,15 @@ object PilotRuntime {
                 }
             }
 
+            val confirmedCardCount = lastCardPredictions.count { it.confirmed }
             val overall = when {
                 !features.layoutSupported -> "Нужна поддерживаемая раскладка экрана"
                 !CardEmbeddingAnalyzer.isReady || !ElixirDigitReader.isReady ->
                     "Модель распознавания не готова"
+                lastCardPredictions.size == 4 && confirmedCardCount == 4 && ocr != null ->
+                    "Все 4 слота и эликсир получили подтверждённые результаты"
                 lastCardPredictions.size == 4 && ocr != null ->
-                    "Получены результаты по картам и эликсиру"
+                    "Эликсир распознан • подтверждено карт: " + confirmedCardCount + "/4"
                 else -> "Анализ идёт • часть данных пока не распознана"
             }
 
