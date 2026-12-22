@@ -175,7 +175,8 @@ object PilotRuntime {
                         else -> "Не распознано"
                     }
                     val similarity = String.format(Locale.US, "%.2f", prediction.similarity)
-                    (prediction.slot + 1).toString() + ". " + label + " • сходство " + similarity
+                    (prediction.slot + 1).toString() + ". " + label + " • сходство " + similarity +
+                        " • отрыв " + String.format(Locale.US, "%.2f", prediction.margin)
                 }
             }
 
