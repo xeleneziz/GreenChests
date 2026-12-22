@@ -78,6 +78,16 @@ class CoreSafetyTest {
         assertTrue(result.messages[0].contains("без заметных изменений"))
     }
 
+    @Test fun recognitionFreshnessRejectsMissingFutureAndExpiredFrames() {
+        assertFalse(RecognitionFreshnessGate.isFresh(10_000L, 0L))
+        assertFalse(RecognitionFreshnessGate.isFresh(10_000L, 10_001L))
+        assertFalse(RecognitionFreshnessGate.isFresh(10_000L, 8_499L))
+        assertTrue(RecognitionFreshnessGate.isFresh(10_000L, 8_500L))
+        assertTrue(RecognitionFreshnessGate.isFresh(10_000L, 9_999L))
+        assertFalse(RecognitionFreshnessGate.isFresh(10_000L, 9_000L, 0L))
+        assertFalse(RecognitionFreshnessGate.isFresh(-1L, 1L))
+    }
+
     @Test fun captureGateLimitsProcessingRateAndAllowsReset() {
         val gate = CaptureFrameGate(125L)
         assertTrue(gate.shouldProcess(1_000L))
