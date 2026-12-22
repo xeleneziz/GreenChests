@@ -24,6 +24,7 @@ object PilotRuntime {
     @Volatile private var lastElixirReading: ElixirDigitReader.Reading? = null
     @Volatile private var elixirModelError: String? = null
     private val cardSlotDetector = CardSlotChangeDetector()
+    private val cardStabilityFilter = CardPredictionStabilityFilter()
 
     fun initializeCardRecognition(context: Context) {
         // Load both recognizers independently: one broken model must not prevent
@@ -65,6 +66,7 @@ object PilotRuntime {
             cardModelError = null
             elixirModelError = null
             cardSlotDetector.reset()
+            cardStabilityFilter.reset()
             FrameDiagnostics.reset()
             OverlayService.updateDiagnostic("Захват экрана выключен")
         } else {
@@ -122,14 +124,16 @@ object PilotRuntime {
         if (features.layoutSupported && count % 4L == 0L) {
             if (CardEmbeddingAnalyzer.isReady) {
                 try {
-                    lastCardPredictions = CardEmbeddingAnalyzer.recognize(bitmap)
+                    lastCardPredictions = cardStabilityFilter.update(CardEmbeddingAnalyzer.recognize(bitmap))
                     cardModelError = null
                 } catch (error: Exception) {
                     // Never keep labels from an older frame after inference fails.
+                    cardStabilityFilter.reset()
                     lastCardPredictions = emptyList()
                     cardModelError = error.javaClass.simpleName
                 }
             } else {
+                cardStabilityFilter.reset()
                 lastCardPredictions = emptyList()
             }
             if (ElixirDigitReader.isReady) {
@@ -145,6 +149,7 @@ object PilotRuntime {
                 lastElixirReading = null
             }
         } else if (!features.layoutSupported) {
+            cardStabilityFilter.reset()
             lastCardPredictions = emptyList()
             lastElixirReading = null
         }
