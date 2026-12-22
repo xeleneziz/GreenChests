@@ -9,6 +9,9 @@ internal class ElixirReadingStabilityFilter(
 ) {
     private var previousValue: Int? = null
     private var streak = 0
+    private var lastUpdateNanos = 0L
+
+    companion object { private const val MAX_GAP_NANOS = 1_500_000_000L }
 
     init {
         require(requiredMatches >= 2)
@@ -18,10 +21,19 @@ internal class ElixirReadingStabilityFilter(
     fun reset() {
         previousValue = null
         streak = 0
+        lastUpdateNanos = 0L
     }
 
     @Synchronized
-    fun update(reading: ElixirDigitReader.Reading?): ElixirDigitReader.Reading? {
+    fun update(
+        reading: ElixirDigitReader.Reading?,
+        nowNanos: Long = System.nanoTime()
+    ): ElixirDigitReader.Reading? {
+        if (lastUpdateNanos != 0L &&
+            (nowNanos <= lastUpdateNanos || nowNanos - lastUpdateNanos > MAX_GAP_NANOS)) {
+            reset()
+        }
+        lastUpdateNanos = nowNanos
         if (reading == null || reading.value !in 0..10 ||
             !reading.confidence.isFinite() || reading.confidence !in 0f..1f) {
             reset()
