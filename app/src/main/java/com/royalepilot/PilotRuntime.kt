@@ -34,6 +34,7 @@ object PilotRuntime {
             cardModelError = null
         } catch (error: Exception) {
             cardModelError = error.javaClass.simpleName
+            cardStabilityFilter.reset()
             lastCardPredictions = emptyList()
         }
 
@@ -71,6 +72,7 @@ object PilotRuntime {
             OverlayService.updateDiagnostic("Захват экрана выключен")
         } else {
             cardSlotDetector.reset()
+            cardStabilityFilter.reset()
             FrameDiagnostics.reset()
             OverlayService.updateDiagnostic("Захват включён • проверка кадров запущена")
         }
