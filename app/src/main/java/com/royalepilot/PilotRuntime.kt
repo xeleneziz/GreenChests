@@ -95,6 +95,11 @@ object PilotRuntime {
     fun tapNormalized(x: Float, y: Float): String {
         if (!afkRequested.get()) return "Касание отменено: режим управления не активирован"
         if (!captureReady) return "Касание отменено: захват экрана выключен"
+        if (!RecognitionFreshnessGate.isFresh(
+                SystemClock.elapsedRealtime(), lastFrameAt.get()
+            )) {
+            return "Касание отменено: кадр экрана устарел"
+        }
         if (!x.isFinite() || !y.isFinite() || x !in 0f..1f || y !in 0f..1f) {
             return "Касание отменено: координаты вне экрана"
         }
@@ -233,8 +238,9 @@ object PilotRuntime {
                     elixirConfidence = ocr?.confidence ?: 0f,
                     threats = emptyList(),
                     layoutSupported = features.layoutSupported,
-                    frameFresh = lastFrameAt.get() > 0L &&
-                        SystemClock.elapsedRealtime() - lastFrameAt.get() <= 1_500L
+                    frameFresh = RecognitionFreshnessGate.isFresh(
+                        SystemClock.elapsedRealtime(), lastFrameAt.get()
+                    )
                 )
             )
             OverlayService.updateDiagnostic(
