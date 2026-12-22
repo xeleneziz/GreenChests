@@ -25,6 +25,7 @@ object PilotRuntime {
     @Volatile private var elixirModelError: String? = null
     private val cardSlotDetector = CardSlotChangeDetector()
     private val cardStabilityFilter = CardPredictionStabilityFilter()
+    private val elixirStabilityFilter = ElixirReadingStabilityFilter()
 
     fun initializeCardRecognition(context: Context) {
         // Load both recognizers independently: one broken model must not prevent
@@ -64,6 +65,7 @@ object PilotRuntime {
             lastBattlefield = null
             lastCardPredictions = emptyList()
             lastElixirReading = null
+            elixirStabilityFilter.reset()
             cardModelError = null
             elixirModelError = null
             cardSlotDetector.reset()
@@ -73,6 +75,7 @@ object PilotRuntime {
         } else {
             cardSlotDetector.reset()
             cardStabilityFilter.reset()
+            elixirStabilityFilter.reset()
             FrameDiagnostics.reset()
             OverlayService.updateDiagnostic("Захват включён • проверка кадров запущена")
         }
@@ -140,19 +143,22 @@ object PilotRuntime {
             }
             if (ElixirDigitReader.isReady) {
                 try {
-                    lastElixirReading = ElixirDigitReader.read(bitmap)
+                    lastElixirReading = elixirStabilityFilter.update(ElixirDigitReader.read(bitmap))
                     elixirModelError = null
                 } catch (error: Exception) {
                     // A failed OCR frame invalidates the previous OCR value.
+                    elixirStabilityFilter.reset()
                     lastElixirReading = null
                     elixirModelError = error.javaClass.simpleName
                 }
             } else {
+                elixirStabilityFilter.reset()
                 lastElixirReading = null
             }
         } else if (!features.layoutSupported) {
             cardStabilityFilter.reset()
             lastCardPredictions = emptyList()
+            elixirStabilityFilter.reset()
             lastElixirReading = null
         }
 
