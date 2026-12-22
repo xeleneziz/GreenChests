@@ -15,11 +15,13 @@ internal class CardPredictionStabilityFilter(
         require(requiredMatches >= 2)
     }
 
+    @Synchronized
     fun reset() {
         previousKeys.fill(null)
         streaks.fill(0)
     }
 
+    @Synchronized
     fun update(predictions: List<CardEmbeddingAnalyzer.Prediction>): List<CardEmbeddingAnalyzer.Prediction> {
         if (predictions.size != 4 || predictions.map { it.slot }.toSet().size != 4 ||
             predictions.any { it.slot !in 0..3 }) {
