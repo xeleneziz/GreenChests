@@ -41,8 +41,11 @@ object PilotRuntime {
 
         try {
             ElixirDigitReader.initialize(context)
+            elixirStabilityFilter.reset()
+            lastElixirReading = null
             elixirModelError = null
         } catch (error: Exception) {
+            elixirStabilityFilter.reset()
             elixirModelError = error.javaClass.simpleName
             lastElixirReading = null
         }
