@@ -308,4 +308,21 @@ class CoreSafetyTest {
         assertEquals(3, reading?.value)
     }
 
+
+    @Test fun cardStabilityFilterRejectsInconsistentConfirmedPrediction() {
+        val filter = CardPredictionStabilityFilter()
+        val inconsistent = CardEmbeddingAnalyzer.Prediction(
+            0, null, "Knight", .99f, .30f, true
+        )
+        fun frame() = listOf(
+            inconsistent,
+            CardEmbeddingAnalyzer.Prediction(1, null, null, -1f, 0f, false),
+            CardEmbeddingAnalyzer.Prediction(2, null, null, -1f, 0f, false),
+            CardEmbeddingAnalyzer.Prediction(3, null, null, -1f, 0f, false)
+        )
+        assertFalse(filter.update(frame())[0].confirmed)
+        assertFalse(filter.update(frame())[0].confirmed)
+        assertFalse(filter.update(frame())[0].confirmed)
+    }
+
 }
