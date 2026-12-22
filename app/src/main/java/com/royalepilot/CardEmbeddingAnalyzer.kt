@@ -81,6 +81,33 @@ object CardEmbeddingAnalyzer {
         } finally {
             options.close()
         }
+        try {
+            // Validate the real ONNX input/output contract during initialization,
+            // not on the first live game frame.
+            val warmup = ByteBuffer.allocateDirect(SLOT_COUNT * INPUT_HEIGHT * INPUT_WIDTH * 3)
+                .order(ByteOrder.nativeOrder())
+            val tensor = OnnxTensor.createTensor(
+                env, warmup,
+                longArrayOf(SLOT_COUNT.toLong(), INPUT_HEIGHT.toLong(), INPUT_WIDTH.toLong(), 3L),
+                OnnxJavaType.UINT8
+            )
+            try {
+                loadedSession.run(mapOf(loadedSession.inputNames.first() to tensor)).use { result ->
+                    @Suppress("UNCHECKED_CAST")
+                    val output = result.get(loadedSession.outputNames.first()).get().getValue()
+                        as? Array<FloatArray>
+                    require(output != null && output.size == SLOT_COUNT &&
+                        output.all { it.size == EMBEDDING_SIZE }) {
+                        "Card model output shape is incompatible"
+                    }
+                }
+            } finally {
+                tensor.close()
+            }
+        } catch (error: Exception) {
+            loadedSession.close()
+            throw IllegalStateException("Card model warmup failed: ${error.javaClass.simpleName}", error)
+        }
         environment = env
         references = loadedReferences
         session = loadedSession
