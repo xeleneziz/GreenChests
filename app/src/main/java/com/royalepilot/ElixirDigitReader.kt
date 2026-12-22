@@ -149,7 +149,11 @@ object ElixirDigitReader {
             previous = bestIndex
         }
         if (emitted == 0) return null
-        val value = decoded.toString().toIntOrNull() ?: return null
+        // The game counter is a single digit from 0..9 or exactly "10".
+        // Reject malformed multi-character readings such as "00" or "111".
+        val text = decoded.toString()
+        if (text.length > 2 || (text.length > 1 && text[0] == '0')) return null
+        val value = text.toIntOrNull() ?: return null
         val confidence = confidenceSum / emitted
         if (value !in 0..10 || confidence < MIN_CONFIDENCE) return null
         return Reading(value, confidence)
