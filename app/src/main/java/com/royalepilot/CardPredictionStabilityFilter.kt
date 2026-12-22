@@ -32,9 +32,9 @@ internal class CardPredictionStabilityFilter(
         return predictions.map { prediction ->
             val key = when {
                 !prediction.confirmed -> null
-                prediction.candidate != null -> prediction.candidate
-                prediction.name == null -> "__EMPTY_SLOT__"
-                else -> prediction.name
+                prediction.candidate != null && prediction.name != null -> prediction.candidate
+                prediction.candidate == null && prediction.name == null -> "__EMPTY_SLOT__"
+                else -> null
             }
             val slot = prediction.slot
             if (key == null) {
