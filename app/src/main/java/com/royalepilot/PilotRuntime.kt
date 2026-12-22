@@ -26,19 +26,29 @@ object PilotRuntime {
     private val cardSlotDetector = CardSlotChangeDetector()
 
     fun initializeCardRecognition(context: Context) {
+        // Load both recognizers independently: one broken model must not prevent
+        // the other recognizer from becoming available for diagnostics.
         try {
             CardEmbeddingAnalyzer.initialize(context)
             cardModelError = null
-            ElixirDigitReader.initialize(context)
-            elixirModelError = null
-            OverlayService.updateDiagnostic("Модели распознавания карт и эликсира загружены • ожидание игрового кадра")
         } catch (error: Exception) {
             cardModelError = error.javaClass.simpleName
             lastCardPredictions = emptyList()
+        }
+
+        try {
+            ElixirDigitReader.initialize(context)
+            elixirModelError = null
+        } catch (error: Exception) {
             elixirModelError = error.javaClass.simpleName
             lastElixirReading = null
-            OverlayService.updateDiagnostic("Ошибка загрузки моделей распознавания • " + error.javaClass.simpleName)
         }
+
+        val cardStatus = if (CardEmbeddingAnalyzer.isReady) "карты готовы" else
+            "карты недоступны" + (cardModelError?.let { " ($it)" } ?: "")
+        val elixirStatus = if (ElixirDigitReader.isReady) "эликсир готов" else
+            "эликсир недоступен" + (elixirModelError?.let { " ($it)" } ?: "")
+        OverlayService.updateDiagnostic("Модели: $cardStatus • $elixirStatus")
     }
 
     fun setCaptureReady(ready: Boolean) {
