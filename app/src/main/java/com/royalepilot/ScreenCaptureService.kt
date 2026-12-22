@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 class ScreenCaptureService:Service(){
  private var projection:MediaProjection?=null;private var reader:ImageReader?=null;private var display:android.hardware.display.VirtualDisplay?=null
- private var worker:HandlerThread?=null;private var handler:Handler?=null;private val processing=AtomicBoolean(false);private val stopping=AtomicBoolean(false);private val frameGate=CaptureFrameGate(125L);private val lastFrameAt=AtomicLong(0L);private val captureStartedAt=AtomicLong(0L);private val watchdog=object:Runnable{override fun run(){if(stopping.get()||projection==null)return;val now=SystemClock.elapsedRealtime();val last=lastFrameAt.get();val noInitialFrame=last==0L&&captureStartedAt.get()>0L&&now-captureStartedAt.get()>20000L;val stalled=last>0L&&now-last>8000L;if(noInitialFrame||stalled){stopCapture();OverlayService.updateDiagnostic("Поток кадров не поступает • запусти захват экрана заново");return};handler?.postDelayed(this,3000L)}}
+ private var worker:HandlerThread?=null;private var handler:Handler?=null;private var modelLoader:HandlerThread?=null;private val processing=AtomicBoolean(false);private val stopping=AtomicBoolean(false);private val frameGate=CaptureFrameGate(125L);private val lastFrameAt=AtomicLong(0L);private val captureStartedAt=AtomicLong(0L);private val watchdog=object:Runnable{override fun run(){if(stopping.get()||projection==null)return;val now=SystemClock.elapsedRealtime();val last=lastFrameAt.get();val noInitialFrame=last==0L&&captureStartedAt.get()>0L&&now-captureStartedAt.get()>20000L;val stalled=last>0L&&now-last>8000L;if(noInitialFrame||stalled){stopCapture();OverlayService.updateDiagnostic("Поток кадров не поступает • запусти захват экрана заново");return};handler?.postDelayed(this,3000L)}}
  override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
   if(intent?.action==ACTION_STOP){stopCapture();return START_NOT_STICKY};if(projection!=null)return START_STICKY
   createChannel();startForeground(10,notification())
@@ -31,8 +31,9 @@ class ScreenCaptureService:Service(){
   try{
    val manager=getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager;val activeProjection=manager.getMediaProjection(code,data)?:throw IllegalStateException("MediaProjection was not created");projection=activeProjection;PilotRuntime.setCaptureReady(true)
    worker=HandlerThread("RoyaleFrameWorker").also{it.start()};handler=Handler(worker!!.looper);captureStartedAt.set(SystemClock.elapsedRealtime());lastFrameAt.set(0L)
-   // ONNX model loading can be slow; keep it off the main service thread to avoid an ANR.
-   handler?.post { PilotRuntime.initializeCardRecognition(applicationContext) }
+   // Keep model loading off both the main thread and the frame-processing queue.
+   modelLoader=HandlerThread("RoyaleModelLoader").also{it.start()}
+   Handler(modelLoader!!.looper).post { if(projection!=null) PilotRuntime.initializeCardRecognition(applicationContext) }
    val metrics=DisplayMetrics();@Suppress("DEPRECATION")(getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
    val w=metrics.widthPixels;val h=metrics.heightPixels;reader=ImageReader.newInstance(w,h,PixelFormat.RGBA_8888,2)
    projection?.registerCallback(object:MediaProjection.Callback(){override fun onStop(){stopCapture()}},handler)
@@ -75,7 +76,7 @@ class ScreenCaptureService:Service(){
    processing.set(false)
   }
  }
- private fun release(stopProjection:Boolean){handler?.removeCallbacks(watchdog);lastFrameAt.set(0L);captureStartedAt.set(0L);frameGate.reset();display?.release();display=null;reader?.setOnImageAvailableListener(null,null);reader?.close();reader=null;if(stopProjection)projection?.stop();projection=null;worker?.quitSafely();worker=null;handler=null}
+ private fun release(stopProjection:Boolean){handler?.removeCallbacks(watchdog);lastFrameAt.set(0L);captureStartedAt.set(0L);frameGate.reset();display?.release();display=null;reader?.setOnImageAvailableListener(null,null);reader?.close();reader=null;if(stopProjection)projection?.stop();projection=null;worker?.quitSafely();worker=null;handler=null;modelLoader?.quitSafely();modelLoader=null}
  private fun stopCapture(){if(!stopping.compareAndSet(false,true))return;PilotRuntime.setCaptureReady(false);release(true);stopForeground(STOP_FOREGROUND_REMOVE);stopSelf()}
  override fun onDestroy(){if(!stopping.get())stopCapture();super.onDestroy()}
  override fun onBind(intent:Intent?):IBinder?=null
