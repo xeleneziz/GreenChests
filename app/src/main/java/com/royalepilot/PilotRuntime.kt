@@ -11,6 +11,8 @@ object PilotRuntime {
     private val afkRequested = AtomicBoolean(false)
     private val frames = AtomicLong(0)
     private val lastFrameAt = AtomicLong(0L)
+    private val lastCardReadAt = AtomicLong(0L)
+    private val lastElixirReadAt = AtomicLong(0L)
 
     @Volatile var captureReady = false
         private set
@@ -43,11 +45,13 @@ object PilotRuntime {
             ElixirDigitReader.initialize(context)
             elixirStabilityFilter.reset()
             lastElixirReading = null
+            lastElixirReadAt.set(0L)
             elixirModelError = null
         } catch (error: Exception) {
             elixirStabilityFilter.reset()
             elixirModelError = error.javaClass.simpleName
             lastElixirReading = null
+            lastElixirReadAt.set(0L)
         }
 
         val cardStatus = if (CardEmbeddingAnalyzer.isReady) "карты готовы" else
@@ -68,6 +72,8 @@ object PilotRuntime {
             lastBattlefield = null
             lastCardPredictions = emptyList()
             lastElixirReading = null
+            lastCardReadAt.set(0L)
+            lastElixirReadAt.set(0L)
             elixirStabilityFilter.reset()
             cardModelError = null
             elixirModelError = null
@@ -79,6 +85,8 @@ object PilotRuntime {
             cardSlotDetector.reset()
             cardStabilityFilter.reset()
             elixirStabilityFilter.reset()
+            lastCardReadAt.set(0L)
+            lastElixirReadAt.set(0L)
             FrameDiagnostics.reset()
             OverlayService.updateDiagnostic("Захват включён • проверка кадров запущена")
         }
@@ -138,36 +146,44 @@ object PilotRuntime {
             if (CardEmbeddingAnalyzer.isReady) {
                 try {
                     lastCardPredictions = cardStabilityFilter.update(CardEmbeddingAnalyzer.recognize(bitmap))
+                    lastCardReadAt.set(SystemClock.elapsedRealtime())
                     cardModelError = null
                 } catch (error: Exception) {
                     // Never keep labels from an older frame after inference fails.
                     cardStabilityFilter.reset()
                     lastCardPredictions = emptyList()
+                    lastCardReadAt.set(0L)
                     cardModelError = error.javaClass.simpleName
                 }
             } else {
                 cardStabilityFilter.reset()
                 lastCardPredictions = emptyList()
+                lastCardReadAt.set(0L)
             }
             if (ElixirDigitReader.isReady) {
                 try {
                     lastElixirReading = elixirStabilityFilter.update(ElixirDigitReader.read(bitmap))
+                    lastElixirReadAt.set(SystemClock.elapsedRealtime())
                     elixirModelError = null
                 } catch (error: Exception) {
                     // A failed OCR frame invalidates the previous OCR value.
                     elixirStabilityFilter.reset()
                     lastElixirReading = null
+                    lastElixirReadAt.set(0L)
                     elixirModelError = error.javaClass.simpleName
                 }
             } else {
                 elixirStabilityFilter.reset()
                 lastElixirReading = null
+                lastElixirReadAt.set(0L)
             }
         } else if (!features.layoutSupported) {
             cardStabilityFilter.reset()
             lastCardPredictions = emptyList()
             elixirStabilityFilter.reset()
             lastElixirReading = null
+            lastCardReadAt.set(0L)
+            lastElixirReadAt.set(0L)
         }
 
         val slotChanges = if (features.layoutSupported) {
@@ -181,11 +197,16 @@ object PilotRuntime {
         }
 
         if (count == 1L || count % 4L == 0L) {
+            val now = SystemClock.elapsedRealtime()
+            val cardsFresh = RecognitionFreshnessGate.isFresh(now, lastCardReadAt.get())
+            val elixirFresh = RecognitionFreshnessGate.isFresh(now, lastElixirReadAt.get())
             val cardLines = when {
                 !features.layoutSupported ->
                     "Расположение экрана не поддерживается"
                 !CardEmbeddingAnalyzer.isReady ->
                     "Модель карт не загружена" + (cardModelError?.let { " • " + it } ?: "")
+                !cardsFresh ->
+                    "Результат распознавания карт устарел • ожидание нового анализа"
                 lastCardPredictions.size != 4 ->
                     "Ожидание распознавания четырёх слотов"
                 else -> lastCardPredictions.joinToString("\n") { prediction ->
@@ -201,7 +222,7 @@ object PilotRuntime {
                 }
             }
 
-            val ocr = lastElixirReading
+            val ocr = if (elixirFresh) lastElixirReading else null
             val elixirLine = when {
                 !features.layoutSupported -> "Не проверяется: неподдерживаемая раскладка"
                 ocr != null -> ocr.value.toString() + "/10 • уверенность " +
@@ -220,23 +241,23 @@ object PilotRuntime {
                 !features.layoutSupported -> "Нужна поддерживаемая раскладка экрана"
                 !CardEmbeddingAnalyzer.isReady || !ElixirDigitReader.isReady ->
                     "Модель распознавания не готова"
-                lastCardPredictions.size == 4 && confirmedCardCount == 4 && ocr != null ->
+                cardsFresh && elixirFresh && lastCardPredictions.size == 4 && confirmedCardCount == 4 && ocr != null ->
                     "Все 4 слота и эликсир получили подтверждённые результаты"
-                lastCardPredictions.size == 4 && ocr != null ->
+                cardsFresh && lastCardPredictions.size == 4 && ocr != null ->
                     "Эликсир распознан • подтверждено карт: " + confirmedCardCount + "/4"
                 else -> "Анализ идёт • часть данных пока не распознана"
             }
 
             val tactical = TacticalPlanner.decide(
                 TacticalPlanner.Observation(
-                    cards = lastCardPredictions.map { prediction ->
+                    cards = if (cardsFresh) lastCardPredictions.map { prediction ->
                         TacticalPlanner.HandCard(
                             name = prediction.name ?: prediction.candidate.orEmpty(),
                             elixirCost = null,
                             confidence = prediction.similarity,
                             confirmed = prediction.confirmed && prediction.name != null
                         )
-                    },
+                    } else emptyList(),
                     elixir = ocr?.value,
                     elixirConfidence = ocr?.confidence ?: 0f,
                     threats = emptyList(),
