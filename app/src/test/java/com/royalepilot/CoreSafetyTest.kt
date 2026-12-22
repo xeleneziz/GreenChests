@@ -219,4 +219,49 @@ class CoreSafetyTest {
         assertEquals(-1f, CardEmbeddingAnalyzer.cosine(floatArrayOf(0f), floatArrayOf(1f)))
         assertEquals(-1f, CardEmbeddingAnalyzer.cosine(floatArrayOf(1f), floatArrayOf(1f, 0f)))
     }
+
+    @Test fun cardRecognitionNeedsTwoConsecutiveConfidentResults() {
+        val filter = CardPredictionStabilityFilter()
+        val first = CardEmbeddingAnalyzer.Prediction(0, "Knight", "Knight", .92f, .20f, true)
+        val second = CardEmbeddingAnalyzer.Prediction(1, null, null, .91f, .18f, true)
+        val initial = filter.update(listOf(first, second,
+            CardEmbeddingAnalyzer.Prediction(2, "Archers", "Archers", .93f, .22f, true),
+            CardEmbeddingAnalyzer.Prediction(3, "Fireball", "Fireball", .90f, .19f, true)))
+        assertFalse(initial[0].confirmed)
+        assertFalse(initial[1].confirmed)
+
+        val stable = filter.update(listOf(first, second,
+            CardEmbeddingAnalyzer.Prediction(2, "Archers", "Archers", .93f, .22f, true),
+            CardEmbeddingAnalyzer.Prediction(3, "Fireball", "Fireball", .90f, .19f, true)))
+        assertTrue(stable[0].confirmed)
+        assertEquals("Knight", stable[0].name)
+        assertTrue(stable[1].confirmed)
+        assertNull(stable[1].name)
+    }
+
+    @Test fun cardRecognitionStreakResetsWhenPredictionChangesOrBecomesUncertain() {
+        val filter = CardPredictionStabilityFilter()
+        val knight = CardEmbeddingAnalyzer.Prediction(0, "Knight", "Knight", .92f, .20f, true)
+        val archers = CardEmbeddingAnalyzer.Prediction(0, "Archers", "Archers", .93f, .22f, true)
+        filter.update(listOf(knight))
+        val changed = filter.update(listOf(archers))
+        assertFalse(changed[0].confirmed)
+        val uncertain = filter.update(listOf(
+            CardEmbeddingAnalyzer.Prediction(0, null, "Archers", .61f, .03f, false)
+        ))
+        assertFalse(uncertain[0].confirmed)
+        assertFalse(filter.update(listOf(archers))[0].confirmed)
+        assertTrue(filter.update(listOf(archers))[0].confirmed)
+    }
+
+    @Test fun cardRecognitionFilterResetClearsAllStreaks() {
+        val filter = CardPredictionStabilityFilter()
+        val cards = (0..3).map { slot ->
+            CardEmbeddingAnalyzer.Prediction(slot, "Card$slot", "Card$slot", .95f, .20f, true)
+        }
+        filter.update(cards)
+        filter.reset()
+        assertFalse(filter.update(cards).any { it.confirmed })
+    }
+
 }
