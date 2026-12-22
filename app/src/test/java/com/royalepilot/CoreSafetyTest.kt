@@ -325,4 +325,24 @@ class CoreSafetyTest {
         assertFalse(filter.update(frame())[0].confirmed)
     }
 
+
+    @Test fun cardAndElixirStabilityRequireFreshConsecutiveObservations() {
+        val cardFilter = CardPredictionStabilityFilter()
+        val card = CardEmbeddingAnalyzer.Prediction(0, "Knight", "Knight", .95f, .20f, true)
+        fun cards() = listOf(
+            card,
+            CardEmbeddingAnalyzer.Prediction(1, null, null, -1f, 0f, false),
+            CardEmbeddingAnalyzer.Prediction(2, null, null, -1f, 0f, false),
+            CardEmbeddingAnalyzer.Prediction(3, null, null, -1f, 0f, false)
+        )
+        assertFalse(cardFilter.update(cards(), 1_000_000_000L)[0].confirmed)
+        assertFalse(cardFilter.update(cards(), 2_600_000_001L)[0].confirmed)
+        assertTrue(cardFilter.update(cards(), 2_700_000_000L)[0].confirmed)
+
+        val elixirFilter = ElixirReadingStabilityFilter()
+        assertNull(elixirFilter.update(ElixirDigitReader.Reading(6, .95f), 1_000_000_000L))
+        assertNull(elixirFilter.update(ElixirDigitReader.Reading(6, .95f), 2_600_000_001L))
+        assertEquals(6, elixirFilter.update(ElixirDigitReader.Reading(6, .95f), 2_700_000_000L)?.value)
+    }
+
 }
