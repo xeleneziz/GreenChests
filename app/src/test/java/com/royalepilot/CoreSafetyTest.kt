@@ -291,4 +291,21 @@ class CoreSafetyTest {
         assertNull(filter.update(ElixirDigitReader.Reading(4, .94f)))
     }
 
+
+    @Test fun elixirCtcDecoderAcceptsTenOnlyWithSeparatedDigits() {
+        val steps = Array(8) { FloatArray(11).also { it[0] = 0.99f } }
+        steps[1] = FloatArray(11).also { it[2] = 0.98f } // digit 1
+        steps[3] = FloatArray(11).also { it[1] = 0.98f } // digit 0 after blank
+        val reading = ElixirDigitReader.decodeSteps(steps)
+        assertEquals(10, reading?.value)
+    }
+
+    @Test fun elixirCtcDecoderCollapsesRepeatedAdjacentDigitWithoutBlank() {
+        val steps = Array(8) { FloatArray(11).also { it[0] = 0.99f } }
+        steps[1] = FloatArray(11).also { it[4] = 0.98f } // digit 3
+        steps[2] = FloatArray(11).also { it[4] = 0.97f } // repeated timestep, same CTC token
+        val reading = ElixirDigitReader.decodeSteps(steps)
+        assertEquals(3, reading?.value)
+    }
+
 }
