@@ -43,6 +43,31 @@ object ElixirDigitReader {
         } finally {
             options.close()
         }
+        try {
+            // Run one zero-frame through ONNX so incompatible model signatures
+            // fail during startup instead of interrupting live frame analysis.
+            val warmup = ByteBuffer.allocateDirect(INPUT_SIZE * INPUT_SIZE * 3)
+                .order(ByteOrder.nativeOrder())
+            val tensor = OnnxTensor.createTensor(
+                env, warmup, longArrayOf(1L, 32L, 32L, 3L), OnnxJavaType.UINT8
+            )
+            try {
+                loaded.run(mapOf(loaded.inputNames.first() to tensor)).use { result ->
+                    @Suppress("UNCHECKED_CAST")
+                    val output = result.get(loaded.outputNames.first()).get().getValue()
+                        as? Array<Array<FloatArray>>
+                    require(output != null && output.size == 1 &&
+                        output[0].size == 8 && output[0].all { it.size == 11 }) {
+                        "Elixir model output shape is incompatible"
+                    }
+                }
+            } finally {
+                tensor.close()
+            }
+        } catch (error: Exception) {
+            loaded.close()
+            throw IllegalStateException("Elixir model warmup failed: ${error.javaClass.simpleName}", error)
+        }
         environment = env
         session = loaded
     }
