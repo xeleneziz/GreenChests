@@ -270,4 +270,25 @@ class CoreSafetyTest {
         assertFalse(filter.update(cards).any { it.confirmed })
     }
 
+
+    @Test fun elixirReadingNeedsTwoConsecutiveMatchingResults() {
+        val filter = ElixirReadingStabilityFilter()
+        assertNull(filter.update(ElixirDigitReader.Reading(5, .95f)))
+        val stable = filter.update(ElixirDigitReader.Reading(5, .92f))
+        assertEquals(5, stable?.value)
+        assertNull(filter.update(ElixirDigitReader.Reading(6, .96f)))
+        assertNull(filter.update(ElixirDigitReader.Reading(5, .96f)))
+        assertEquals(5, filter.update(ElixirDigitReader.Reading(5, .96f))?.value)
+    }
+
+    @Test fun elixirReadingFilterRejectsInvalidAndResetsAfterMissingRead() {
+        val filter = ElixirReadingStabilityFilter()
+        filter.update(ElixirDigitReader.Reading(4, .94f))
+        assertNull(filter.update(null))
+        assertNull(filter.update(ElixirDigitReader.Reading(4, .94f)))
+        assertNull(filter.update(ElixirDigitReader.Reading(11, .99f)))
+        assertNull(filter.update(ElixirDigitReader.Reading(4, Float.NaN)))
+        assertNull(filter.update(ElixirDigitReader.Reading(4, .94f)))
+    }
+
 }
