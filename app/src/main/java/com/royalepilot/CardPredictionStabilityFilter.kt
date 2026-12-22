@@ -10,6 +10,9 @@ internal class CardPredictionStabilityFilter(
 ) {
     private val previousKeys = arrayOfNulls<String>(4)
     private val streaks = IntArray(4)
+    private var lastUpdateNanos = 0L
+
+    companion object { private const val MAX_GAP_NANOS = 1_500_000_000L }
 
     init {
         require(requiredMatches >= 2)
@@ -19,10 +22,19 @@ internal class CardPredictionStabilityFilter(
     fun reset() {
         previousKeys.fill(null)
         streaks.fill(0)
+        lastUpdateNanos = 0L
     }
 
     @Synchronized
-    fun update(predictions: List<CardEmbeddingAnalyzer.Prediction>): List<CardEmbeddingAnalyzer.Prediction> {
+    fun update(
+        predictions: List<CardEmbeddingAnalyzer.Prediction>,
+        nowNanos: Long = System.nanoTime()
+    ): List<CardEmbeddingAnalyzer.Prediction> {
+        if (lastUpdateNanos != 0L &&
+            (nowNanos <= lastUpdateNanos || nowNanos - lastUpdateNanos > MAX_GAP_NANOS)) {
+            reset()
+        }
+        lastUpdateNanos = nowNanos
         if (predictions.size != 4 || predictions.map { it.slot }.toSet().size != 4 ||
             predictions.any { it.slot !in 0..3 }) {
             reset()
