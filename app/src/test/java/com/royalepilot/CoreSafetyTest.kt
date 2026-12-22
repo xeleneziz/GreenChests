@@ -187,6 +187,19 @@ class CoreSafetyTest {
         assertNull(ElixirDigitReader.decodeSteps(steps))
     }
 
+    @Test fun elixirCtcDecoderRejectsMalformedMultiDigitReadings() {
+        val leadingZero = Array(8) { FloatArray(11).also { it[0] = 0.99f } }
+        leadingZero[0] = FloatArray(11).also { it[1] = 0.99f }
+        leadingZero[2] = FloatArray(11).also { it[1] = 0.99f }
+        assertNull(ElixirDigitReader.decodeSteps(leadingZero))
+
+        val tooManyDigits = Array(8) { FloatArray(11).also { it[0] = 0.99f } }
+        tooManyDigits[0] = FloatArray(11).also { it[2] = 0.99f }
+        tooManyDigits[2] = FloatArray(11).also { it[2] = 0.99f }
+        tooManyDigits[4] = FloatArray(11).also { it[2] = 0.99f }
+        assertNull(ElixirDigitReader.decodeSteps(tooManyDigits))
+    }
+
     @Test fun cardMatchRequiresStrongSimilarityAndMargin() {
         assertTrue(CardEmbeddingAnalyzer.isConfidentMatch(0.80f, 0.20f))
         assertFalse(CardEmbeddingAnalyzer.isConfidentMatch(0.30f, 0.20f))
