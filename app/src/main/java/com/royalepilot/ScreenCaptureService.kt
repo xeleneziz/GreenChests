@@ -20,7 +20,7 @@ import android.view.WindowManager
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 class ScreenCaptureService:Service(){
- private var projection:MediaProjection?=null;private var reader:ImageReader?=null;private var display:android.hardware.display.VirtualDisplay?=null
+ @Volatile private var projection:MediaProjection?=null;private var reader:ImageReader?=null;private var display:android.hardware.display.VirtualDisplay?=null
  private var worker:HandlerThread?=null;private var handler:Handler?=null;private var modelLoader:HandlerThread?=null;private val processing=AtomicBoolean(false);private val stopping=AtomicBoolean(false);private val frameGate=CaptureFrameGate(125L);private val lastFrameAt=AtomicLong(0L);private val captureStartedAt=AtomicLong(0L);private val watchdog=object:Runnable{override fun run(){if(stopping.get()||projection==null)return;val now=SystemClock.elapsedRealtime();val last=lastFrameAt.get();val noInitialFrame=last==0L&&captureStartedAt.get()>0L&&now-captureStartedAt.get()>20000L;val stalled=last>0L&&now-last>8000L;if(noInitialFrame||stalled){stopCapture();OverlayService.updateDiagnostic("Поток кадров не поступает • запусти захват экрана заново");return};handler?.postDelayed(this,3000L)}}
  override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
   if(intent?.action==ACTION_STOP){stopCapture();return START_NOT_STICKY};if(projection!=null)return START_STICKY
