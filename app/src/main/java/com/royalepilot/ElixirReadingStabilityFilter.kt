@@ -14,11 +14,13 @@ internal class ElixirReadingStabilityFilter(
         require(requiredMatches >= 2)
     }
 
+    @Synchronized
     fun reset() {
         previousValue = null
         streak = 0
     }
 
+    @Synchronized
     fun update(reading: ElixirDigitReader.Reading?): ElixirDigitReader.Reading? {
         if (reading == null || reading.value !in 0..10 ||
             !reading.confidence.isFinite() || reading.confidence !in 0f..1f) {
