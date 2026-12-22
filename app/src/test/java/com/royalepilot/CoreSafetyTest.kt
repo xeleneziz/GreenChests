@@ -243,15 +243,21 @@ class CoreSafetyTest {
         val filter = CardPredictionStabilityFilter()
         val knight = CardEmbeddingAnalyzer.Prediction(0, "Knight", "Knight", .92f, .20f, true)
         val archers = CardEmbeddingAnalyzer.Prediction(0, "Archers", "Archers", .93f, .22f, true)
-        filter.update(listOf(knight))
-        val changed = filter.update(listOf(archers))
+        fun frame(slotZero: CardEmbeddingAnalyzer.Prediction) = listOf(
+            slotZero,
+            CardEmbeddingAnalyzer.Prediction(1, null, null, -1f, 0f, false),
+            CardEmbeddingAnalyzer.Prediction(2, null, null, -1f, 0f, false),
+            CardEmbeddingAnalyzer.Prediction(3, null, null, -1f, 0f, false)
+        )
+        filter.update(frame(knight))
+        val changed = filter.update(frame(archers))
         assertFalse(changed[0].confirmed)
-        val uncertain = filter.update(listOf(
+        val uncertain = filter.update(frame(
             CardEmbeddingAnalyzer.Prediction(0, null, "Archers", .61f, .03f, false)
         ))
         assertFalse(uncertain[0].confirmed)
-        assertFalse(filter.update(listOf(archers))[0].confirmed)
-        assertTrue(filter.update(listOf(archers))[0].confirmed)
+        assertFalse(filter.update(frame(archers))[0].confirmed)
+        assertTrue(filter.update(frame(archers))[0].confirmed)
     }
 
     @Test fun cardRecognitionFilterResetClearsAllStreaks() {
